@@ -211,6 +211,7 @@ export function WorldShell({
   const gameRef = useRef<DestroyableGame | undefined>(undefined);
   const socketRef = useRef<ReturnType<typeof io> | undefined>(undefined);
   const currentSceneRef = useRef<string>(ZONE_SCENE_KEYS[startingZone]);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const avatarsRef = useRef<AgentAvatar[]>([]);
   const questsRef = useRef<QuestSummary[]>([]);
   const avatarDataStateRef = useRef<OfficeDataState>(initialDataDegraded ? "degraded" : "live");
@@ -219,6 +220,10 @@ export function WorldShell({
   const controlledAgentIdRef = useRef<string | null>(null);
   const currentDayRef = useRef(currentDay);
   currentDayRef.current = currentDay;
+
+  useEffect(() => () => {
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+  }, []);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
@@ -682,7 +687,8 @@ export function WorldShell({
       setIsSwitching(true);
       setActiveZone(zoneId);
       currentSceneRef.current = ZONE_SCENE_KEYS[zoneId];
-      setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
       return;
     }
 
@@ -691,7 +697,8 @@ export function WorldShell({
     currentSceneRef.current = syncWorldScene(game, prevKey, zoneId);
     setActiveZone(zoneId);
 
-    setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
+    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
   }
 
   return (
