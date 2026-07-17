@@ -18,6 +18,9 @@ describe("buildOfficeZoneVisualManifest", () => {
       "bamboo-garden",
       "stone-lantern",
       "raked-gravel-path",
+      "cedar-entry-gate",
+      "moss-stone-border",
+      "lantern-glow",
     ]);
   });
 
@@ -39,8 +42,12 @@ describe("buildOfficeZoneVisualManifest", () => {
     expect(buildOfficeZoneVisualManifest()).toEqual({
       lobby: [
         "studio-header",
+        "cedar-entry-gate",
+        "shoji-backdrop",
         "reception-desk",
         "waiting-sofa",
+        "moss-stone-border",
+        "lantern-glow",
         "announcement-wall",
         "portal-workstations",
         "portal-collab",

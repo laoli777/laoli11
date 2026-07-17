@@ -33,6 +33,9 @@ export const PIXEL_DOJO_LOBBY_MOTIFS = [
   "bamboo-garden",
   "stone-lantern",
   "raked-gravel-path",
+  "cedar-entry-gate",
+  "moss-stone-border",
+  "lantern-glow",
 ] as const;
 
 export const PIXEL_DOJO_COLLAB_LAYOUT = {
@@ -124,8 +127,12 @@ export function buildOfficeZoneVisualManifest() {
   return {
     lobby: [
       "studio-header",
+      "cedar-entry-gate",
+      "shoji-backdrop",
       "reception-desk",
       "waiting-sofa",
+      "moss-stone-border",
+      "lantern-glow",
       "announcement-wall",
       "portal-workstations",
       "portal-collab",
@@ -287,6 +294,15 @@ function drawBambooGarden(scene: Scene, parent: Container, x: number, y: number,
     g.fillEllipse(x + (dx - 8) * s, y - 70 * s, 22 * s, 12 * s);
     g.fillEllipse(x + (dx + 8) * s, y - 78 * s, 24 * s, 12 * s);
   }
+  // Tiny pixel ties make the bamboo read as a hand-authored cluster instead
+  // of four repeated columns while keeping the 16px grid rhythm.
+  g.fillStyle(p.lantern, 0.78);
+  for (const dx of [-24, -8, 10, 26]) {
+    g.fillRect(x + (dx - 2) * s, y - 43 * s, 10 * s, 2 * s);
+  }
+  g.fillStyle(p.moss, 0.7);
+  g.fillEllipse(x - 36 * s, y - 58 * s, 18 * s, 8 * s);
+  g.fillEllipse(x + 38 * s, y - 48 * s, 18 * s, 8 * s);
 }
 
 function drawStoneLantern(scene: Scene, parent: Container, x: number, y: number) {
@@ -303,6 +319,107 @@ function drawStoneLantern(scene: Scene, parent: Container, x: number, y: number)
   g.fillRect(x - 7, y - 54, 14, 10);
   g.fillStyle(p.cedarDark, 1);
   g.fillRect(x - 15, y - 63, 30, 4);
+  g.fillStyle(p.parchment, 0.42);
+  g.fillRect(x - 10, y - 35, 20, 3);
+  g.fillStyle(p.stone, 0.66);
+  g.fillRect(x - 13, y - 2, 26, 4);
+}
+
+function drawLanternGlow(scene: Scene, parent: Container, x: number, y: number) {
+  const p = PIXEL_DOJO_PALETTE;
+  const glow = graphics(scene, parent);
+  glow.fillStyle(p.lantern, 0.12);
+  glow.fillEllipse(x, y - 46, 104, 70);
+  glow.fillStyle(p.lantern, 0.2);
+  glow.fillEllipse(x, y - 48, 46, 34);
+  glow.setAlpha(0.76);
+  scene.tweens.add({
+    targets: glow,
+    alpha: { from: 0.58, to: 0.84 },
+    duration: 1800,
+    yoyo: true,
+    repeat: -1,
+    ease: "Sine.easeInOut",
+  });
+}
+
+function drawCedarEntryGate(scene: Scene, parent: Container, x: number, y: number) {
+  const g = graphics(scene, parent);
+  const p = PIXEL_DOJO_PALETTE;
+  g.fillStyle(p.indigoShadow, 0.2);
+  g.fillEllipse(x, y + 8, 170, 16);
+  // Torii-like entry frame, aligned to the south walk anchor.
+  g.fillStyle(p.cedarDark, 1);
+  g.fillRect(x - 74, y - 58, 14, 66);
+  g.fillRect(x + 60, y - 58, 14, 66);
+  g.fillStyle(p.vermilion, 1);
+  g.fillRect(x - 90, y - 72, 180, 12);
+  g.fillRect(x - 76, y - 58, 152, 7);
+  g.fillStyle(p.cedar, 1);
+  g.fillRect(x - 74, y - 48, 148, 8);
+  g.fillStyle(p.parchment, 0.9);
+  g.fillRect(x - 30, y - 39, 60, 18);
+  g.fillStyle(p.cedarDark, 1);
+  g.fillRect(x - 24, y - 36, 48, 2);
+  g.fillRect(x - 18, y - 31, 36, 2);
+  g.fillStyle(p.lantern, 0.9);
+  g.fillCircle(x - 46, y - 58, 4);
+  g.fillCircle(x + 46, y - 58, 4);
+}
+
+function drawMossStoneBorder(
+  scene: Scene,
+  parent: Container,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+) {
+  const g = graphics(scene, parent);
+  const p = PIXEL_DOJO_PALETTE;
+  g.lineStyle(2, p.moss, 0.62);
+  g.strokeRoundedRect(x + 4, y + 4, width - 8, height - 8, 10);
+  const stones = [
+    [x + 18, y + 14], [x + width - 22, y + 14],
+    [x + 16, y + height - 16], [x + width - 20, y + height - 16],
+    [x + width / 2 - 18, y + height - 12],
+  ] as const;
+  for (const [stoneX, stoneY] of stones) {
+    g.fillStyle(p.stone, 0.88);
+    g.fillEllipse(stoneX, stoneY, 24, 12);
+    g.fillStyle(p.parchment, 0.28);
+    g.fillRect(stoneX - 6, stoneY - 2, 12, 2);
+  }
+}
+
+function drawShojiBackdrop(scene: Scene, parent: Container) {
+  const g = graphics(scene, parent);
+  const p = PIXEL_DOJO_PALETTE;
+  g.fillStyle(p.cedarDark, 1);
+  g.fillRoundedRect(284, 48, 392, 72, 4);
+  g.fillStyle(p.parchment, 1);
+  g.fillRect(296, 58, 368, 52);
+  g.lineStyle(2, p.cedar, 0.72);
+  for (let x = 308; x < 664; x += 44) g.lineBetween(x, 58, x, 110);
+  for (let y = 74; y < 110; y += 18) g.lineBetween(296, y, 664, y);
+  g.fillStyle(p.vermilion, 0.64);
+  g.fillRect(304, 54, 352, 3);
+  g.fillStyle(p.cedar, 0.9);
+  g.fillRect(304, 112, 352, 5);
+}
+
+function drawDirectoryScroll(scene: Scene, parent: Container, x: number, y: number) {
+  const g = graphics(scene, parent);
+  const p = PIXEL_DOJO_PALETTE;
+  g.fillStyle(p.parchment, 1);
+  g.fillRoundedRect(x - 94, y - 82, 188, 28, 5);
+  g.fillStyle(p.cedar, 1);
+  g.fillRect(x - 88, y - 58, 176, 3);
+  g.fillStyle(p.vermilion, 1);
+  g.fillCircle(x - 86, y - 68, 5);
+  g.fillCircle(x + 86, y - 68, 5);
+  g.fillStyle(p.cedarDark, 0.72);
+  g.fillRect(x - 62, y - 72, 124, 3);
 }
 
 function drawRakedPath(
@@ -317,6 +434,19 @@ function drawRakedPath(
     const from = points[i];
     const to = points[i + 1];
     g.lineBetween(from.x, from.y, to.x, to.y);
+    // Fine rake marks follow the path direction and add depth at screenshot
+    // scale without introducing another texture dependency.
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / length;
+    const ny = dx / length;
+    for (let step = 12; step < length - 4; step += 14) {
+      const cx = from.x + (dx * step) / length;
+      const cy = from.y + (dy * step) / length;
+      g.lineStyle(1, p.stone, 0.32);
+      g.lineBetween(cx - nx * 5, cy - ny * 5, cx + nx * 5, cy + ny * 5);
+    }
   }
   for (const point of points) {
     g.fillStyle(p.parchment, 1);
@@ -398,23 +528,23 @@ function drawDojoLobby(scene: Scene, sx: number, sy: number) {
   gg.fillRoundedRect(54, 154, 258, 232, 12);
   gg.fillStyle(p.stone, 0.2);
   gg.fillRoundedRect(662, 154, 242, 236, 12);
+  drawMossStoneBorder(scene, garden, 54, 154, 258, 232);
+  drawMossStoneBorder(scene, garden, 662, 154, 242, 236);
   drawBambooGarden(scene, garden, 94, 362, 1);
   drawBambooGarden(scene, garden, 862, 362, 1);
   drawStoneLantern(scene, garden, 82, 442);
   drawStoneLantern(scene, garden, 878, 442);
+  drawLanternGlow(scene, garden, 82, 442);
+  drawLanternGlow(scene, garden, 878, 442);
   drawRakedPath(scene, garden, [
     { x: 480, y: 468 }, { x: 480, y: 438 }, { x: 480, y: 408 },
     { x: 480, y: 378 }, { x: 480, y: 348 }, { x: 480, y: 318 },
   ]);
+  drawCedarEntryGate(scene, garden, 480, 496);
 
   const wall = layer(scene, OFFICE_ZONE_DEPTHS.fixtures, sx, sy);
   const wg = graphics(scene, wall);
-  wg.fillStyle(p.cedarDark, 1);
-  wg.fillRoundedRect(284, 48, 392, 72, 4);
-  wg.fillStyle(p.parchment, 1);
-  wg.fillRect(296, 58, 368, 52);
-  wg.lineStyle(2, p.cedar, 0.72);
-  for (let x = 308; x < 664; x += 44) wg.lineBetween(x, 58, x, 110);
+  drawShojiBackdrop(scene, wall);
   text(scene, wall, 480, 78, "静心代码道场", 18, "#3b2417");
   text(scene, wall, 480, 100, "ENTER · FOCUS · COLLABORATE · REVIEW", 7, "#6b7f45");
 
@@ -478,6 +608,7 @@ function drawDojoLobby(scene: Scene, sx: number, sy: number) {
   const pg = graphics(scene, portals);
   pg.fillStyle(p.cedarDark, 1);
   pg.fillRoundedRect(678, 198, 210, 160, 6);
+  drawDirectoryScroll(scene, portals, 783, 236);
   text(scene, portals, 783, 214, "道场导览", 12, "#e8d8b8");
   const entries = [
     { y: 232, label: "工位区", color: p.water },
