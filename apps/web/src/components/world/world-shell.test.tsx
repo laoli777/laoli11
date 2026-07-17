@@ -171,6 +171,24 @@ describe("WorldShell", () => {
     expect(screen.getByLabelText("世界工具栏")).toHaveClass("world-toolbar");
   });
 
+  it("announces a short scene transition when switching zones", () => {
+    render(<WorldShell />);
+
+    fireEvent.click(screen.getByRole("tab", { name: /工位区/ }));
+
+    const transition = screen.getByRole("status", { name: "场景切换中" });
+    expect(transition).toHaveAttribute("data-transition-state", "switching");
+    expect(transition).toHaveTextContent("进入工位区");
+  });
+
+  it("marks the HUD as responsive so narrow screens can keep the canvas unobstructed", () => {
+    render(<WorldShell />);
+
+    const section = screen.getByLabelText("像素世界画布").closest("section");
+    expect(section).toHaveAttribute("data-hud-layout", "responsive");
+    expect(screen.getByRole("tablist")).toHaveAttribute("data-overflow", "scroll");
+  });
+
   it("lets the user collapse the quest log from inside the open panel", () => {
     render(<WorldShell />);
 
