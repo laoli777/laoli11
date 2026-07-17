@@ -256,6 +256,7 @@ function drawDojoRoomShell(scene: Scene, sx: number, sy: number) {
   g.fillRect(34, 498, 892, 6);
   // Shoji rhythm is deliberately low-contrast so actors remain the focus.
   g.fillStyle(p.parchment, 0.35);
+  g.lineStyle(1, p.cedar, 0.28);
   for (let x = 46; x < 920; x += 48) g.lineBetween(x, 136, x, 498);
   for (let y = 136; y < 498; y += 48) g.lineBetween(34, y, 926, y);
   g.lineStyle(2, p.cedarDark, 0.48);
