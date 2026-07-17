@@ -58,6 +58,73 @@ export const PIXEL_DOJO_WORKSTATION_LAYOUT = {
   floor: "cedar",
 } as const;
 
+export const PIXEL_DOJO_WORKSTATION_FALLBACK_MOTIFS = [
+  "cedar-grid-floor",
+  "bamboo-focus-bays",
+  "shoji-light-panels",
+  "safe-status-scroll",
+] as const;
+
+export function buildWorkstationFallbackVisualConfig(dataState: "live" | "degraded") {
+  return dataState === "degraded"
+    ? {
+        mode: "safe-degraded" as const,
+        title: "连接暂不可用",
+        subtitle: "道场布局仍可浏览，实时 Agent 状态将在恢复后显示",
+        showLiveValues: false,
+      }
+    : {
+        mode: "live" as const,
+        title: "Agent 工位区",
+        subtitle: "实时运行状态已连接",
+        showLiveValues: true,
+  };
+}
+
+export type CollaborationHelpState = "none" | "open" | "claimed" | "resolved";
+
+export function buildCollaborationHelpMarker(state: CollaborationHelpState) {
+  if (state === "open") {
+    return { state, label: "求助等待中", tone: "vermilion" as const, pulse: true };
+  }
+  if (state === "claimed") {
+    return { state, label: "助教处理中", tone: "lantern" as const, pulse: true };
+  }
+  if (state === "resolved") {
+    return { state, label: "求助已解决", tone: "moss" as const, pulse: false };
+  }
+  return { state, label: "求助台待命", tone: "water" as const, pulse: false };
+}
+
+type ReviewMarkerMetrics = {
+  pendingCount?: number;
+  queuedCount?: number;
+  flaggedCount?: number;
+};
+
+export function buildReviewStatusMarkers(
+  dataState: "live" | "degraded",
+  metrics: ReviewMarkerMetrics | null,
+) {
+  const unavailable = dataState === "degraded" || !metrics;
+  return [
+    {
+      key: "pending",
+      label: "待评审",
+      value: unavailable || metrics.pendingCount === undefined ? "--" : String(metrics.pendingCount),
+      tone: "lantern" as const,
+    },
+    { key: "approve", label: "通过", value: "--", tone: "moss" as const },
+    { key: "adjust", label: "需调整", value: "--", tone: "vermilion" as const },
+    {
+      key: "flagged",
+      label: "重点关注",
+      value: unavailable || metrics.flaggedCount === undefined ? "--" : String(metrics.flaggedCount),
+      tone: "water" as const,
+    },
+  ] as const;
+}
+
 export function officeFootDepth(footY: number): number {
   return 100 + Math.round(footY);
 }
@@ -153,6 +220,12 @@ export function buildOfficeZoneVisualManifest() {
       "waiting-benches",
       "quality-console",
       "presentation-spot",
+    ],
+    "agent-lab": [
+      "lab-reception",
+      "multi-agent-desks",
+      "memory-evidence-table",
+      "evaluation-release-gate",
     ],
     showRouteOverlay: false,
     showRouteLegends: false,
@@ -517,6 +590,37 @@ function drawSymmetricLanterns(scene: Scene, parent: Container, y: number) {
   drawStoneLantern(scene, parent, 674, y);
 }
 
+function drawReviewStatusMarkers(scene: Scene, parent: Container) {
+  const p = PIXEL_DOJO_PALETTE;
+  const markerGraphics = graphics(scene, parent).setDepth(OFFICE_ZONE_DEPTHS.labels);
+  const labels = [
+    text(scene, parent, 324, 478, "", 8, "#f5ead4"),
+    text(scene, parent, 440, 478, "", 8, "#f5ead4"),
+    text(scene, parent, 556, 478, "", 8, "#f5ead4"),
+    text(scene, parent, 672, 478, "", 8, "#f5ead4"),
+  ].map((label) => label.setDepth(OFFICE_ZONE_DEPTHS.labels));
+  const toneColors = {
+    lantern: p.lantern,
+    moss: p.moss,
+    vermilion: p.vermilion,
+    water: p.water,
+  } as const;
+  const render = (snapshot: OfficeZoneRuntimeSnapshot) => {
+    markerGraphics.clear();
+    buildReviewStatusMarkers(snapshot.dataState, snapshot.review.teacherMetrics).forEach((marker, index) => {
+      const x = 278 + index * 116;
+      markerGraphics.fillStyle(p.indigoShadow, 0.9);
+      markerGraphics.fillRoundedRect(x, 458, 94, 32, 5);
+      markerGraphics.fillStyle(toneColors[marker.tone], 0.95);
+      markerGraphics.fillRect(x + 7, 465, 5, 18);
+      labels[index].setText(`${marker.label} ${marker.value}`);
+      labels[index].setPosition(x + 53, 474);
+    });
+  };
+  render(getOfficeRuntime(scene));
+  onOfficeRuntimeChanged(scene, render);
+}
+
 function drawDojoLobby(scene: Scene, sx: number, sy: number) {
   const layout = buildLobbyLayout(960, 540);
   const p = PIXEL_DOJO_PALETTE;
@@ -806,12 +910,61 @@ function drawChair(scene: Scene, parent: Container, x: number, y: number, color:
   g.fillRect(x - 16, y + 27, 32, 4);
 }
 
+function drawCollaborationHelpStatus(scene: Scene, parent: Container) {
+  const p = PIXEL_DOJO_PALETTE;
+  const badge = graphics(scene, parent);
+  const label = text(scene, parent, 126, 430, "求助台待命", 9, "#f5ead4");
+  const toneColors = {
+    water: p.water,
+    lantern: p.lantern,
+    moss: p.moss,
+    vermilion: p.vermilion,
+  } as const;
+  const stateFromRegistry = () => (
+    scene.game.registry.get("office-help-state") as CollaborationHelpState | undefined
+  ) ?? "none";
+  const render = (state: CollaborationHelpState) => {
+    const marker = buildCollaborationHelpMarker(state);
+    badge.clear();
+    scene.tweens.killTweensOf(badge);
+    badge.fillStyle(p.indigoShadow, 0.88);
+    badge.fillRoundedRect(48, 402, 156, 42, 6);
+    badge.fillStyle(toneColors[marker.tone], 1);
+    badge.fillRect(58, 412, 6, 22);
+    badge.fillStyle(toneColors[marker.tone], marker.pulse ? 0.24 : 0.12);
+    badge.fillCircle(78, 423, marker.pulse ? 13 : 10);
+    badge.fillStyle(p.parchment, 0.7);
+    badge.fillRect(73, 418, 10, 2);
+    badge.fillRect(73, 423, 7, 2);
+    label.setText(marker.label);
+    if (marker.pulse) {
+      scene.tweens.add({
+        targets: badge,
+        alpha: { from: 0.7, to: 1 },
+        duration: 700,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut",
+      });
+    } else {
+      badge.setAlpha(1);
+    }
+  };
+  render(stateFromRegistry());
+  const onHelpChanged = (state: CollaborationHelpState) => render(state);
+  scene.game.registry.events.on("office-help-state-changed", onHelpChanged);
+  scene.events.once("shutdown", () => {
+    scene.game.registry.events.off("office-help-state-changed", onHelpChanged);
+  });
+}
+
 function drawCollabRoom(scene: Scene, sx: number, sy: number) {
   const layout = buildCollabRoomLayout(960, 540);
   drawDojoRoomShell(scene, sx, sy);
 
   const wall = layer(scene, OFFICE_ZONE_DEPTHS.fixtures, sx, sy);
   const wg = graphics(scene, wall);
+  drawCollaborationHelpStatus(scene, wall);
   wg.fillStyle(0x334155, 1);
   wg.fillRoundedRect(layout.whiteboardRect.x - 8, layout.whiteboardRect.y - 8, layout.whiteboardRect.width + 16, layout.whiteboardRect.height + 16, 5);
   wg.fillStyle(0xf8fafc, 1);
@@ -938,6 +1091,7 @@ function drawReviewStation(scene: Scene, sx: number, sy: number) {
 
   const screen = layer(scene, OFFICE_ZONE_DEPTHS.fixtures, sx, sy);
   const sg = graphics(scene, screen);
+  drawReviewStatusMarkers(scene, screen);
   sg.fillStyle(PIXEL_DOJO_PALETTE.cedarDark, 1);
   const screenTop = layout.hudSafeAreas.top + 8;
   sg.fillRoundedRect(326, screenTop, 308, 104, 6);
@@ -1043,6 +1197,113 @@ function drawReviewStation(scene: Scene, sx: number, sy: number) {
   drawPlant(scene, qa, 902, 466);
 }
 
+function drawAgentLab(scene: Scene, sx: number, sy: number) {
+  const p = PIXEL_DOJO_PALETTE;
+  drawRoomShell(scene, sx, sy, p.cedarDark, p.bamboo);
+
+  const floor = layer(scene, OFFICE_ZONE_DEPTHS.floor, sx, sy);
+  const fg = graphics(scene, floor);
+  fg.fillStyle(0x5a3826, 1);
+  fg.fillRect(34, 136, 892, 366);
+  fg.fillStyle(p.parchment, 0.9);
+  fg.fillRect(452, 136, 56, 366);
+  fg.fillRect(34, 298, 892, 32);
+  fg.fillStyle(p.stone, 0.2);
+  fg.fillRect(452, 136, 4, 366);
+  fg.fillRect(504, 136, 4, 366);
+  fg.fillRect(34, 298, 892, 4);
+  fg.fillRect(34, 326, 892, 4);
+
+  const fixtures = layer(scene, OFFICE_ZONE_DEPTHS.fixtures, sx, sy);
+  const g = graphics(scene, fixtures);
+  const stations = [
+    { x: 54, y: 154, width: 390, height: 134, color: p.water, title: "实验室接待台", subtitle: "ENTRY / STATUS" },
+    { x: 516, y: 154, width: 390, height: 134, color: p.bamboo, title: "多 Agent 工位", subtitle: "EXPLORE / BUILD" },
+    { x: 54, y: 340, width: 390, height: 134, color: p.moss, title: "协作记忆台", subtitle: "MEMORY / EVIDENCE" },
+    { x: 516, y: 340, width: 390, height: 134, color: p.vermilion, title: "评测发布台", subtitle: "EVALUATE / RELEASE" },
+  ];
+  for (const station of stations) {
+    g.fillStyle(p.indigoShadow, 0.22);
+    g.fillRoundedRect(station.x + 6, station.y + 7, station.width, station.height, 8);
+    g.fillStyle(station.color, 0.16);
+    g.fillRoundedRect(station.x, station.y, station.width, station.height, 8);
+    g.lineStyle(2, station.color, 0.75);
+    g.strokeRoundedRect(station.x, station.y, station.width, station.height, 8);
+    text(scene, fixtures, station.x + 18, station.y + 17, station.title, 13, "#f8fafc").setOrigin(0, 0.5);
+    text(scene, fixtures, station.x + 18, station.y + 36, station.subtitle, 9, "#cbd5e1").setOrigin(0, 0.5);
+  }
+
+  // Reception desk and a small live status board.
+  g.fillStyle(p.cedarDark, 1);
+  g.fillRoundedRect(118, 226, 224, 34, 5);
+  g.fillStyle(p.cedar, 1);
+  g.fillRect(126, 220, 208, 10);
+  g.fillStyle(p.parchment, 1);
+  g.fillRect(148, 236, 56, 16);
+  g.fillRect(216, 236, 56, 16);
+  g.fillStyle(p.lantern, 1);
+  g.fillCircle(300, 244, 7);
+  text(scene, fixtures, 230, 274, "LIVE LAB STATUS", 9, "#e8d8b8");
+
+  // Three monitor desks make the multi-Agent area read as a working room.
+  for (const [x, color] of [[590, p.water], [704, p.moss], [818, p.lantern]] as const) {
+    g.fillStyle(p.cedarDark, 1);
+    g.fillRect(x - 42, 242, 84, 16);
+    g.fillStyle(p.indigoShadow, 1);
+    g.fillRoundedRect(x - 25, 202, 50, 30, 3);
+    g.fillStyle(color, 0.82);
+    g.fillRect(x - 20, 207, 40, 20);
+    g.fillStyle(p.parchment, 0.55);
+    g.fillRect(x - 14, 212, 24, 2);
+    g.fillRect(x - 14, 218, 16, 2);
+    g.fillStyle(p.cedar, 1);
+    g.fillRect(x - 4, 232, 8, 10);
+  }
+
+  // Memory table, notes and three evidence seats.
+  g.fillStyle(p.cedarDark, 1);
+  g.fillEllipse(248, 410, 132, 54);
+  g.fillStyle(p.cedar, 1);
+  g.fillEllipse(248, 404, 124, 48);
+  g.fillStyle(p.parchment, 1);
+  g.fillRect(214, 394, 28, 18);
+  g.fillRect(254, 398, 30, 18);
+  g.fillStyle(p.water, 1);
+  g.fillCircle(248, 405, 8);
+  for (const [x, y] of [[148, 406], [350, 406], [248, 458]] as const) {
+    g.fillStyle(p.indigoShadow, 0.85);
+    g.fillRoundedRect(x - 16, y - 7, 32, 14, 4);
+    g.fillStyle(p.moss, 0.9);
+    g.fillRect(x - 10, y - 4, 20, 7);
+  }
+  text(scene, fixtures, 248, 466, "TRACEABLE MEMORY", 9, "#e8d8b8");
+
+  // Evaluation console, quality score, and a visible release gate.
+  g.fillStyle(p.indigoShadow, 1);
+  g.fillRoundedRect(578, 380, 174, 66, 5);
+  g.fillStyle(p.water, 0.8);
+  g.fillRect(590, 392, 62, 38);
+  g.fillStyle(p.moss, 0.8);
+  g.fillRect(662, 392, 78, 12);
+  g.fillStyle(p.lantern, 0.9);
+  g.fillRect(662, 414, 58, 8);
+  text(scene, fixtures, 620, 424, "98", 18, "#ffffff");
+  g.fillStyle(p.cedarDark, 1);
+  g.fillRect(806, 380, 64, 70);
+  g.fillStyle(p.vermilion, 1);
+  g.fillRect(814, 388, 48, 8);
+  g.fillStyle(p.lantern, 0.9);
+  g.fillRect(820, 404, 36, 32);
+  g.fillStyle(p.parchment, 0.7);
+  g.fillRect(824, 410, 28, 4);
+  g.fillRect(824, 420, 20, 4);
+  text(scene, fixtures, 838, 462, "RELEASE GATE", 9, "#e8d8b8");
+
+  drawPlant(scene, fixtures, 82, 462);
+  drawPlant(scene, fixtures, 892, 462);
+  text(scene, fixtures, 480, 116, "AGENT LAB · 实验世界入口", 16, "#f8fafc");
+}
+
 export function drawDedicatedOfficeZone(
   scene: Scene,
   zoneId: string,
@@ -1061,6 +1322,10 @@ export function drawDedicatedOfficeZone(
   }
   if (zoneId === "review-station") {
     drawReviewStation(scene, sx, sy);
+    return true;
+  }
+  if (zoneId === "agent-lab") {
+    drawAgentLab(scene, sx, sy);
     return true;
   }
   return false;

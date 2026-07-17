@@ -88,6 +88,8 @@ export function syncWorldScene(
   return nextKey;
 }
 
+export const WORLD_SCENE_TRANSITION_MS = 260;
+
 type WorldShellProps = {
   initialZone?: ZoneId;
   currentDay?: number;
@@ -671,24 +673,25 @@ export function WorldShell({
       );
     }
 
-    const game = gameRef.current;
-    if (!game) {
-      setActiveZone(zoneId);
-      currentSceneRef.current = ZONE_SCENE_KEYS[zoneId];
-      return;
-    }
-
     const nextKey = ZONE_SCENE_KEYS[zoneId];
     const prevKey = currentSceneRef.current;
-
     if (prevKey === nextKey) return;
+
+    const game = gameRef.current;
+    if (!game) {
+      setIsSwitching(true);
+      setActiveZone(zoneId);
+      currentSceneRef.current = ZONE_SCENE_KEYS[zoneId];
+      setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
+      return;
+    }
 
     setIsSwitching(true);
 
     currentSceneRef.current = syncWorldScene(game, prevKey, zoneId);
     setActiveZone(zoneId);
 
-    setTimeout(() => setIsSwitching(false), 300);
+    setTimeout(() => setIsSwitching(false), WORLD_SCENE_TRANSITION_MS);
   }
 
   return (
@@ -696,6 +699,7 @@ export function WorldShell({
       data-active-zone={activeZone}
       data-public-instance={publicInstanceLabel}
       data-hud-theme="pixel-dojo"
+      data-hud-layout="responsive"
       data-hud-safe-top={WORLD_HUD_SAFE_AREAS.top}
       data-hud-safe-bottom={WORLD_HUD_SAFE_AREAS.bottom}
       style={{
@@ -714,6 +718,7 @@ export function WorldShell({
         aria-label="世界区域导航"
         className="world-zone-nav"
         data-layout="compact-top"
+        data-overflow="scroll"
         style={{
           position: "absolute",
           top: 8,
@@ -778,6 +783,32 @@ export function WorldShell({
           </button>
         ))}
       </div>
+
+      {isSwitching && (
+        <div
+          role="status"
+          aria-label="场景切换中"
+          aria-live="polite"
+          data-transition-state="switching"
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 32,
+            display: "grid",
+            placeItems: "center",
+            pointerEvents: "none",
+            background: "linear-gradient(180deg, rgba(31,42,68,.2), rgba(31,42,68,.52))",
+            color: "var(--world-hud-parchment)",
+            textShadow: "0 2px 0 var(--world-hud-cedar-dark)",
+            fontSize: 12,
+            fontWeight: 800,
+            letterSpacing: ".16em",
+            animation: "world-scene-fade 260ms ease both",
+          }}
+        >
+          进入{ZONE_DEFS.find((zone) => zone.id === activeZone)?.label ?? "新区域"}
+        </div>
+      )}
 
       {/* Floating toolbar — top right */}
       <div
@@ -1074,14 +1105,37 @@ export function WorldShell({
             white-space: nowrap;
           }
           .world-toolbar .world-hud-action::before { content: none !important; }
+          .world-toolbar {
+            top: 52px !important;
+            right: 8px !important;
+            max-width: calc(100% - 16px);
+            gap: 4px !important;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+          }
+          .world-toolbar .world-hud-action {
+            min-height: 32px !important;
+            width: 36px;
+            padding: 0 !important;
+            font-size: 0 !important;
+          }
+          .world-toolbar .world-guild-action::after { content: "🤝"; font-size: 16px; }
           .world-toolbar .world-team-action::after { content: "🤖"; font-size: 16px; }
           .world-toolbar .world-course-action::after { content: "📚"; font-size: 16px; }
           .world-toolbar .world-logout-action::after { content: "🚪"; font-size: 16px; }
           .world-toolbar .world-hud-action { display: inline-flex; align-items: center; justify-content: center; }
           .world-quick-action { bottom: 16px !important; }
+          .world-chat-action { left: 8px !important; }
+          .world-quest-action { right: 8px !important; }
         }
         @media (prefers-reduced-motion: reduce) {
           .world-zone-tab, .world-hud-action, .world-quick-action { transition: none !important; }
+          [data-transition-state="switching"] { animation: none !important; }
+        }
+        @keyframes world-scene-fade {
+          from { opacity: 0; }
+          45% { opacity: 1; }
+          to { opacity: .86; }
         }
       `}</style>
     </section>

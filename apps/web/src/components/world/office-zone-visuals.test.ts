@@ -5,12 +5,66 @@ import {
   buildOfficeZoneVisualManifest,
   formatLobbyClock,
   officeFootDepth,
+  buildWorkstationFallbackVisualConfig,
+  PIXEL_DOJO_WORKSTATION_FALLBACK_MOTIFS,
+  buildCollaborationHelpMarker,
+  buildReviewStatusMarkers,
   PIXEL_DOJO_LOBBY_MOTIFS,
   PIXEL_DOJO_COLLAB_LAYOUT,
   PIXEL_DOJO_REVIEW_LAYOUT,
 } from "./office-zone-visuals";
 
 describe("buildOfficeZoneVisualManifest", () => {
+  it("maps collaboration help states to visible dojo markers", () => {
+    expect(buildCollaborationHelpMarker("open")).toEqual({
+      state: "open",
+      label: "求助等待中",
+      tone: "vermilion",
+      pulse: true,
+    });
+    expect(buildCollaborationHelpMarker("claimed")).toMatchObject({
+      label: "助教处理中",
+      tone: "lantern",
+      pulse: true,
+    });
+    expect(buildCollaborationHelpMarker("resolved")).toMatchObject({
+      label: "求助已解决",
+      tone: "moss",
+      pulse: false,
+    });
+  });
+
+  it("keeps review decision markers explicit without inventing counts", () => {
+    expect(buildReviewStatusMarkers("live", {
+      pendingCount: 3,
+      queuedCount: 1,
+      flaggedCount: 2,
+    })).toEqual([
+      { key: "pending", label: "待评审", value: "3", tone: "lantern" },
+      { key: "approve", label: "通过", value: "--", tone: "moss" },
+      { key: "adjust", label: "需调整", value: "--", tone: "vermilion" },
+      { key: "flagged", label: "重点关注", value: "2", tone: "water" },
+    ]);
+    expect(buildReviewStatusMarkers("degraded", null).map((marker) => marker.value)).toEqual([
+      "--", "--", "--", "--",
+    ]);
+  });
+
+  it("defines a layered safe fallback when workstation data is unavailable", () => {
+    expect(PIXEL_DOJO_WORKSTATION_FALLBACK_MOTIFS).toEqual([
+      "cedar-grid-floor",
+      "bamboo-focus-bays",
+      "shoji-light-panels",
+      "safe-status-scroll",
+    ]);
+    expect(buildWorkstationFallbackVisualConfig("degraded")).toEqual({
+      mode: "safe-degraded",
+      title: "连接暂不可用",
+      subtitle: "道场布局仍可浏览，实时 Agent 状态将在恢复后显示",
+      showLiveValues: false,
+    });
+  });
+
   it("declares the lobby motifs required by the pixel dojo design", () => {
     expect(PIXEL_DOJO_LOBBY_MOTIFS).toEqual([
       "cedar-welcome-desk",
@@ -67,7 +121,13 @@ describe("buildOfficeZoneVisualManifest", () => {
         "decision-desk-front",
         "waiting-benches",
         "quality-console",
-        "presentation-spot",
+      "presentation-spot",
+    ],
+      "agent-lab": [
+        "lab-reception",
+        "multi-agent-desks",
+        "memory-evidence-table",
+        "evaluation-release-gate",
       ],
       showRouteOverlay: false,
       showRouteLegends: false,

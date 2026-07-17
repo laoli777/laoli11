@@ -25,6 +25,7 @@ import {
 } from "./workstation-motion";
 import {
   OFFICE_ZONE_DEPTHS,
+  buildWorkstationFallbackVisualConfig,
   drawDedicatedOfficeZone,
   officeFootDepth,
   type LobbyDashboardMetrics,
@@ -50,6 +51,12 @@ import {
 } from "./workstation-pathfinding";
 import { PIXEL_DOJO_PALETTE } from "./pixel-dojo-theme";
 import { PIXEL_DOJO_WORKSTATION_LAYOUT } from "./office-zone-visuals";
+import {
+  buildPixelDojoLobbySpritePlan,
+  buildPixelDojoSpriteConfig,
+  configurePixelDojoTextureFiltering,
+  loadPixelDojoSpritesheets,
+} from "./pixel-dojo-runtime";
 
 export const PIXEL_WORLD_MOUNT_ID = "pixel-world";
 
@@ -175,6 +182,20 @@ const CONNECTED_AGENT_FALLBACKS: Record<ZoneId, AgentDef> = {
     facing: "right",
     archetype: "maker",
     outfit: "blue-shirt",
+  },
+  "agent-lab": {
+    id: "agent-lab-agent-slot",
+    label: "Agent",
+    badgeNum: 1,
+    x: 480,
+    y: 320,
+    tooltip: "已进入 Agent 实验室",
+    shirtColor: "#2563eb",
+    hairColor: "#312e81",
+    pose: "standing",
+    facing: "down",
+    archetype: "lead",
+    outfit: "navy-lead",
   },
 };
 
@@ -322,6 +343,25 @@ const STATUS_TWEEN_DURATION: Record<AvatarStatus, number> = {
   idle: 2200,
   offline: 3000,
 };
+
+export type AmbientParticleProfile = {
+  color: string;
+  frequency: number;
+  lifespan: number;
+  speed: [number, number];
+};
+
+const AMBIENT_PARTICLE_PROFILES: Record<ZoneId, AmbientParticleProfile> = {
+  lobby: { color: "#f2c46d", frequency: 1050, lifespan: 7200, speed: [3, 8] },
+  workstations: { color: "#3e8192", frequency: 900, lifespan: 6800, speed: [4, 12] },
+  "collab-room": { color: "#6b7f45", frequency: 1250, lifespan: 7600, speed: [2, 7] },
+  "review-station": { color: "#f2c46d", frequency: 1400, lifespan: 8000, speed: [2, 6] },
+  "agent-lab": { color: "#3e8192", frequency: 1000, lifespan: 7000, speed: [3, 10] },
+};
+
+export function getAmbientParticleProfile(zoneId: ZoneId): AmbientParticleProfile {
+  return AMBIENT_PARTICLE_PROFILES[zoneId] ?? AMBIENT_PARTICLE_PROFILES.lobby;
+}
 
 export function resolveActorLayering(
   zoneId: string,
@@ -770,6 +810,20 @@ export function buildOfficeTilesForZone(
     );
   }
 
+  if (zone.id === "agent-lab") {
+    return Array.from({ length: rows }, (_, y) =>
+      Array.from({ length: cols }, (_, x) => {
+        if (y < 3) return tileVal(T.FLOOR);
+        if (x >= 22 && x <= 25) return tileVal(T.ROAD);
+        if (y >= 14 && y <= 16) return tileVal(T.ROAD);
+        if (y < 14 && x < 24) return tileVal(T.WOOD);
+        if (y < 14) return tileVal(T.FLOOR);
+        if (x < 24) return tileVal(T.WOOD_ALT);
+        return tileVal(T.STONE);
+      }),
+    );
+  }
+
   if (zone.id !== "workstations") {
     return generateOfficeTiles(cols, rows, zone.baseTile, zone.varTile, zone.pathTile, zone, vw, vh);
   }
@@ -853,19 +907,22 @@ function createParticles(scene: Phaser.Scene, zone: ZoneDef, vw: number) {
     g.destroy();
   }
 
-  makeParticleTex("p-blue", "#60a5fa");
+  const profile = getAmbientParticleProfile(zone.id);
+  makeParticleTex("p-ambient", profile.color);
   makeParticleTex("p-spark", "#fbbf24");
 
-  // Ambient floating particles (office dust/light)
-  scene.add.particles(0, 0, "p-blue", {
+  // Ambient floating particles use a restrained per-zone cadence. Keeping
+  // the profile data-driven prevents every room from feeling like the same
+  // generic particle emitter while preserving a very small draw footprint.
+  scene.add.particles(0, 0, "p-ambient", {
     x: { min: 0, max: vw },
     y: -10,
-    speed: { min: 4, max: 10 },
+    speed: { min: profile.speed[0], max: profile.speed[1] },
     angle: { min: 85, max: 95 },
-    lifespan: 8000,
-    frequency: 800,
+    lifespan: profile.lifespan,
+    frequency: profile.frequency,
     scale: { start: 0.8, end: 0 },
-    alpha: { start: 0.3, end: 0 },
+    alpha: { start: 0.24, end: 0 },
   });
 
 }
@@ -2858,6 +2915,62 @@ function drawWorkstationsRoomShell(
   });
 }
 
+function drawWorkstationSafeBackdrop(
+  s: Phaser.Scene,
+  layout: WorkstationsLayout,
+  sx: number,
+  sy: number,
+  runtime: OfficeZoneRuntimeSnapshot,
+) {
+  const p = PIXEL_DOJO_PALETTE;
+  const config = buildWorkstationFallbackVisualConfig(runtime.dataState);
+  const g = s.add.graphics().setDepth(OFFICE_ZONE_DEPTHS.fixtures - 1);
+  // Layered shoji light panels keep the scene legible even when no API-backed
+  // desks or avatars can be rendered.
+  g.fillStyle(p.parchment, 0.16);
+  for (let x = 64; x <= 520; x += 92) {
+    g.fillRoundedRect(x * sx, 58 * sy, 68 * sx, 76 * sy, 4);
+  }
+  g.lineStyle(2, p.cedar, 0.24);
+  for (let x = 68; x <= 520; x += 92) {
+    g.lineBetween(x * sx, 62 * sy, x * sx, 128 * sy);
+  }
+  // A cedar scroll is a truthful safe state: it never invents counts or
+  // activity, and it remains visible behind any live runtime cards.
+  const scrollX = 468 * sx;
+  const scrollY = 472 * sy;
+  g.fillStyle(p.indigoShadow, 0.24);
+  g.fillRoundedRect(scrollX - 158 * sx, scrollY - 32 * sy, 316 * sx, 48 * sy, 6);
+  g.fillStyle(p.cedarDark, 0.92);
+  g.fillRoundedRect(scrollX - 150 * sx, scrollY - 40 * sy, 300 * sx, 48 * sy, 5);
+  g.fillStyle(config.mode === "safe-degraded" ? p.lantern : p.moss, 0.88);
+  g.fillRect(scrollX - 138 * sx, scrollY - 28 * sy, 6 * sx, 24 * sy);
+  const title = s.add.text(scrollX - 122 * sx, scrollY - 28 * sy, config.title, {
+    color: "#f5ead4",
+    fontSize: `${Math.max(9, Math.round(11 * sx))}px`,
+    fontFamily: "monospace",
+    fontStyle: "bold",
+  }).setOrigin(0, 0);
+  const subtitle = s.add.text(scrollX - 122 * sx, scrollY - 10 * sy, config.subtitle, {
+    color: "#c9b895",
+    fontSize: `${Math.max(7, Math.round(8 * sx))}px`,
+    fontFamily: "monospace",
+    wordWrap: { width: 252 * sx },
+  }).setOrigin(0, 0);
+  title.setDepth(OFFICE_ZONE_DEPTHS.labels);
+  subtitle.setDepth(OFFICE_ZONE_DEPTHS.labels);
+  // Draw a low-contrast bamboo edge around the lounge so a disconnected API
+  // does not leave a bare block of floor on the right-hand side.
+  g.lineStyle(3, p.bamboo, 0.5);
+  g.strokeRoundedRect(
+    layout.loungeRect.x * sx,
+    layout.loungeRect.y * sy,
+    layout.loungeRect.width * sx,
+    layout.loungeRect.height * sy,
+    10,
+  );
+}
+
 function drawTopInfoPanel(
   s: Phaser.Scene,
   panel: WorkstationsLayout["topPanels"][number],
@@ -3445,8 +3558,12 @@ function drawReplicatedWorkstationsScene(scene: Phaser.Scene, zone: ZoneDef, vw:
   const workstationTemplates = ZONE_DEFS.find((candidate) => candidate.id === "workstations")!;
   const deskTemplates = workstationTemplates.agents.filter((agent) => agent.seated);
   const runtimeAgent = zone.agents[0];
+  const runtime = (
+    scene.game.registry.get("office-zone-runtime") as OfficeZoneRuntimeSnapshot | undefined
+  ) ?? EMPTY_OFFICE_ZONE_RUNTIME;
 
   drawWorkstationsRoomShell(scene, layout, sx, sy);
+  drawWorkstationSafeBackdrop(scene, layout, sx, sy, runtime);
   drawWallBand(scene, layout.wallBand.x * sx, layout.wallBand.y * sy, layout.wallBand.width * sx, layout.wallBand.height * sy);
   layout.topPanels.forEach((panel) => drawTopInfoPanel(scene, panel, sx, sy));
   drawPottedPlant(scene, 104 * sx, 88 * sy);
@@ -3858,6 +3975,32 @@ function createSceneContent(
 
   const usesDedicatedOfficeScene = drawDedicatedOfficeZone(scene, zone.id, vw, vh);
 
+  if (zone.id === "lobby") {
+    const sx = vw / 960;
+    const sy = vh / 540;
+    for (const placement of buildPixelDojoLobbySpritePlan()) {
+      const config = buildPixelDojoSpriteConfig(placement.assetId, placement.frame);
+      if (!scene.textures.exists(config.key)) continue;
+      const sprite = scene.add
+        .sprite(placement.x * sx, placement.y * sy, config.key, config.frame)
+        .setOrigin(config.origin.x, config.origin.y)
+        .setScale(config.scale * sx, config.scale * sy)
+        .setDepth(placement.depth);
+      if (placement.assetId === "dojo-atmosphere") {
+        scene.tweens.add({
+          targets: sprite,
+          alpha: 0.35,
+          scaleX: config.scale * sx * 0.9,
+          scaleY: config.scale * sy * 0.9,
+          duration: 1200,
+          yoyo: true,
+          repeat: -1,
+          ease: "Sine.easeInOut",
+        });
+      }
+    }
+  }
+
   // -- Decoration sprites from tileset --
   for (const dec of usesDedicatedOfficeScene ? [] : zone.decorations) {
     const sp = scene.add.sprite(
@@ -3946,6 +4089,7 @@ function createZoneScene(Phaser: PhaserModule, zoneDef: ZoneDef) {
           spacing: 1,
         });
       }
+      loadPixelDojoSpritesheets(this.load, this.textures);
       for (const { key, url } of buildWorkstationPreloadEntries()) {
         if (zoneDef.id === "workstations" || url.includes("/characters/")) {
           if (!this.textures.exists(key)) this.load.image(key, url);
@@ -3954,6 +4098,7 @@ function createZoneScene(Phaser: PhaserModule, zoneDef: ZoneDef) {
     }
 
     create() {
+      configurePixelDojoTextureFiltering(this.textures);
       const runtimeZone = createSceneContent(this, zoneDef);
 
       // Listen for real-time agent status updates from the WebSocket layer.
