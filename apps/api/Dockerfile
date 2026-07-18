@@ -40,6 +40,7 @@ COPY --from=builder /workspace/apps/api/scripts ./apps/api/scripts
 COPY --from=builder /workspace/apps/api/assets ./apps/api/assets
 COPY --from=builder /workspace/packages/contracts/package.json ./packages/contracts/package.json
 COPY --from=builder /workspace/packages/contracts/dist ./packages/contracts/dist
+COPY --from=builder /workspace/packages/contracts/node_modules ./packages/contracts/node_modules
 
 EXPOSE 3001
 
