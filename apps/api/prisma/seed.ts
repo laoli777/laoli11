@@ -7,6 +7,7 @@ import {
   MembershipStatus,
   PrismaClient,
   QuestStatus,
+  RoomVisibility,
   RoomType,
   SubmissionTriggerType,
   UserRole
@@ -14,6 +15,11 @@ import {
 import * as bcrypt from "bcrypt";
 
 export const seedScenario = {
+  studentCohort: {
+    id: "cohort-agent-world",
+    name: "Agent 实验世界",
+    isActive: true
+  },
   courseWorld: {
     id: "course-world-1",
     name: "Agent Guild Academy",
@@ -35,7 +41,7 @@ export const seedScenario = {
       email: "lin@academy.test",
       passwordHash: "student-pass-123",
       displayName: "Lin",
-      isOnline: true
+      isOnline: false
     },
     {
       id: "student-2",
@@ -51,7 +57,7 @@ export const seedScenario = {
       email: "kai@academy.test",
       passwordHash: "student-pass-789",
       displayName: "Kai",
-      isOnline: true
+      isOnline: false
     }
   ],
   homesteads: [
@@ -97,20 +103,52 @@ export const seedScenario = {
       studentId: "student-1",
       provider: "claude-code",
       status: "active"
+    },
+    {
+      id: "session-2",
+      studentId: "student-2",
+      provider: "codex",
+      status: "active"
+    },
+    {
+      id: "session-3",
+      studentId: "student-3",
+      provider: "claude-code",
+      status: "active"
     }
   ],
   questDays: [
     {
       id: "day-1",
       courseWorldId: "course-world-1",
-      title: "First Agent Session",
-      status: "open"
+      title: "首次 Agent 协作：把需求变成可验收任务",
+      status: "open",
+      description: "学习把课堂需求拆成目标、约束和验收标准，并让 Agent 在真实项目中执行。",
+      homework: "连接自己的 Agent，完成一次任务执行，提交产物链接、对话摘要和个人复盘。",
+      acceptanceCriteria: [
+        "Agent 能读取任务上下文并复述目标",
+        "提交至少包含一个可核验产物",
+        "复盘说明一次问题、修正过程与最终结果"
+      ],
+      dueAt: new Date("2026-07-15T10:00:00.000Z"),
+      publishedAt: new Date("2026-07-14T01:00:00.000Z"),
+      teacherId: "teacher-1"
     },
     {
       id: "day-2",
       courseWorldId: "course-world-1",
-      title: "Prompt Iteration",
-      status: "locked"
+      title: "迭代 Prompt：用对比实验改进结果",
+      status: "locked",
+      description: "围绕同一教学目标设计两版 Prompt，通过可重复的对比实验判断改进是否有效。",
+      homework: "完成两版 Prompt 与不少于三组对比测试，记录输入、输出、评价依据和下一轮改进计划。",
+      acceptanceCriteria: [
+        "保留两版完整 Prompt",
+        "至少完成三组使用相同输入的对比测试",
+        "结论能够引用测试结果说明改进依据"
+      ],
+      dueAt: new Date("2026-07-16T10:00:00.000Z"),
+      publishedAt: null,
+      teacherId: "teacher-1"
     }
   ],
   classroomSessions: [
@@ -183,6 +221,12 @@ export const seedScenario = {
   rooms: [
     { id: "room-chat-student-1", homesteadId: "home-1", type: "chat_room", name: "Lin 的聊天室" }
   ],
+  websiteLotteryOptions: [
+    { id: "lottery-option-portfolio", dayId: "day-1", label: "个人作品集网站", description: "展示个人技能、项目和联系方式。", sortOrder: 1, createdById: "teacher-1" },
+    { id: "lottery-option-short-video", dayId: "day-1", label: "短视频选题网站", description: "根据关键词、热点和个人定位整理选题池。", sortOrder: 2, createdById: "teacher-1" },
+    { id: "lottery-option-xhs-note", dayId: "day-1", label: "小红书笔记网站", description: "提供标题、封面文案、正文结构和标签建议。", sortOrder: 3, createdById: "teacher-1" },
+    { id: "lottery-option-custom", dayId: "day-1", label: "自定义网站主题", description: "由本地 Agent 会话提交具体的网站主题和功能约束。", requiresCustomInput: true, sortOrder: 4, createdById: "teacher-1" }
+  ],
   submissions: [
     {
       id: "sub-1",
@@ -193,7 +237,7 @@ export const seedScenario = {
       triggerType: "button" as const,
       conversationSummary: "与 Agent 讨论了基础配置方案，确认了工具链选型。",
       workSummary: "完成了 Day 1 的基础任务，实现了 Agent 的初始配置与第一轮 prompt 调试。",
-      artifacts: [{ kind: "code", label: "config.ts", url: "https://example.com/artifacts/sub-1/config.ts" }],
+      artifacts: [{ kind: "repo", label: "config.ts", url: "https://example.com/artifacts/sub-1/config.ts" }],
       selfReflection: "整体进展顺利，但在 prompt 结构上还需要进一步优化。",
       agentEvaluationHints: ["结构清晰", "缺少边界用例覆盖"],
       submittedAt: new Date(Date.now() - 86400000)
@@ -203,7 +247,7 @@ export const seedScenario = {
       studentId: "student-2",
       courseWorldId: "course-world-1",
       dayId: "day-1",
-      agentSessionId: "session-1",
+      agentSessionId: "session-2",
       triggerType: "chat_command" as const,
       conversationSummary: "通过聊天命令触发提交，讨论了 prompt 迭代策略。",
       workSummary: "完成了 prompt 模板设计，并进行了两轮对比测试。",
@@ -217,11 +261,11 @@ export const seedScenario = {
       studentId: "student-3",
       courseWorldId: "course-world-1",
       dayId: "day-1",
-      agentSessionId: "session-1",
+      agentSessionId: "session-3",
       triggerType: "schedule" as const,
       conversationSummary: "定时触发提交，汇总了今日所有 Agent 交互记录。",
       workSummary: "搭建了自动化测试框架的基础骨架，接入了 CI 流水线。",
-      artifacts: [{ kind: "code", label: "ci-pipeline.yml", url: "https://example.com/artifacts/sub-3/ci-pipeline.yml" }],
+      artifacts: [{ kind: "repo", label: "ci-pipeline.yml", url: "https://example.com/artifacts/sub-3/ci-pipeline.yml" }],
       selfReflection: "CI 接入比较顺利，遇到了环境变量问题已解决。",
       agentEvaluationHints: ["工程实践能力强", "文档有待补充"],
       submittedAt: new Date(Date.now() - 21600000)
@@ -358,12 +402,18 @@ export async function seedDatabase(prisma: PrismaClient) {
     "kai@academy.test": "student-pass-789"
   };
   await prisma.classroomEvent.deleteMany();
+  await prisma.websiteLotteryDraw.deleteMany();
+  await prisma.websiteLotteryOption.deleteMany();
   await prisma.helpRequest.deleteMany();
   await prisma.classroomStaffAssignment.deleteMany();
   await prisma.classroomStage.deleteMany();
   await prisma.classroomSession.deleteMany();
   await prisma.agentMemory.deleteMany();
   await prisma.agentEvent.deleteMany();
+  await prisma.agentTaskAttempt.deleteMany();
+  await prisma.agentTaskDependency.deleteMany();
+  await prisma.agentTask.deleteMany();
+  await prisma.agentRunSnapshot.deleteMany();
   await prisma.agentConnector.deleteMany();
   await prisma.agentPairing.deleteMany();
   await prisma.userSession.deleteMany();
@@ -373,6 +423,8 @@ export async function seedDatabase(prisma: PrismaClient) {
   await prisma.agentSession.deleteMany();
   await prisma.contributionLog.deleteMany();
   await prisma.roomAccessGrant.deleteMany();
+  await prisma.roomMember.deleteMany();
+  await prisma.guildMeeting.deleteMany();
   await prisma.guildMembership.deleteMany();
   await prisma.guild.deleteMany();
   await prisma.room.deleteMany();
@@ -380,6 +432,11 @@ export async function seedDatabase(prisma: PrismaClient) {
   await prisma.questDay.deleteMany();
   await prisma.courseWorld.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.studentCohort.deleteMany();
+
+  await prisma.studentCohort.create({
+    data: seedScenario.studentCohort
+  });
 
   await prisma.courseWorld.create({
     data: seedScenario.courseWorld
@@ -393,7 +450,8 @@ export async function seedDatabase(prisma: PrismaClient) {
           passwordByEmail[user.email] ?? "the-password",
           10
         ),
-        role: userRoleMap[user.role]
+        role: userRoleMap[user.role],
+        cohortId: user.role === "student" ? seedScenario.studentCohort.id : null
       }))
     )
   });
@@ -417,7 +475,8 @@ export async function seedDatabase(prisma: PrismaClient) {
   await prisma.questDay.createMany({
     data: seedScenario.questDays.map((questDay) => ({
       ...questDay,
-      status: questStatusMap[questDay.status]
+      status: questStatusMap[questDay.status],
+      acceptanceCriteria: [...questDay.acceptanceCriteria]
     }))
   });
 
@@ -450,18 +509,41 @@ export async function seedDatabase(prisma: PrismaClient) {
   });
 
   await prisma.room.createMany({
-    data: seedScenario.rooms.map((room) => ({
-      ...room,
-      type: RoomType.chat_room
-    }))
+    data: [
+      ...seedScenario.rooms.map((room) => ({
+        ...room,
+        type: RoomType.chat_room,
+        visibility: RoomVisibility.private
+      })),
+      {
+        id: "collab-room-001",
+        type: RoomType.workshop,
+        name: "协作室-001",
+        visibility: RoomVisibility.public,
+        zone: "collab-room",
+        roomNumber: 1,
+        capacity: 10
+      },
+      {
+        id: "room-guild-guild-1",
+        type: RoomType.guild_hall,
+        name: "Morning Forge 专属空间",
+        visibility: RoomVisibility.guild,
+        guildId: "guild-1"
+      }
+    ]
+  });
+
+  await prisma.websiteLotteryOption.createMany({
+    data: [...seedScenario.websiteLotteryOptions]
   });
 
   await prisma.agentSubmission.createMany({
     data: seedScenario.submissions.map((sub) => ({
       ...sub,
       triggerType: SubmissionTriggerType[sub.triggerType],
-      artifacts: JSON.stringify(sub.artifacts),
-      agentEvaluationHints: JSON.stringify(sub.agentEvaluationHints)
+      artifacts: sub.artifacts.map((artifact) => ({ ...artifact })),
+      agentEvaluationHints: [...sub.agentEvaluationHints]
     }))
   });
 

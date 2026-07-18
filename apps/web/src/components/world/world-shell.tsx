@@ -191,13 +191,9 @@ export function WorldShell({
   initialInstanceLabel = "",
   initialDataDegraded = false,
   initialReviewMetrics = null,
-  collabRoomLabel,
-  canEnterCollabRoom = false,
 }: WorldShellProps = {}) {
   const router = useRouter();
-  const startingZone = initialZone === "collab-room" && !canEnterCollabRoom
-    ? "lobby"
-    : initialZone;
+  const startingZone = initialZone;
   const [activeZone, setActiveZone] = useState<ZoneId>(startingZone);
   const [questLogOpen, setQuestLogOpen] = useState(false);
   const [activeNpc, setActiveNpc] = useState<string | null>(null);
@@ -644,10 +640,6 @@ export function WorldShell({
 
   function switchZone(zoneId: ZoneId) {
     if (isSwitching) return;
-    if (zoneId === "collab-room" && !canEnterCollabRoom) {
-      router.push("/guilds");
-      return;
-    }
 
     activeZoneRef.current = zoneId;
     const controlledAgentId = controlledAgentIdRef.current;
@@ -758,8 +750,6 @@ export function WorldShell({
             aria-selected={activeZone === zone.id}
             aria-controls={PIXEL_WORLD_MOUNT_ID}
             onClick={() => switchZone(zone.id)}
-            disabled={zone.id === "collab-room" && !canEnterCollabRoom}
-            title={zone.id === "collab-room" && !canEnterCollabRoom ? "加入工会后开放私有协作室" : undefined}
             className="world-zone-tab"
             style={{
               pointerEvents: "auto",
@@ -774,8 +764,8 @@ export function WorldShell({
                   ? "linear-gradient(180deg, color-mix(in srgb, var(--world-hud-water) 78%, var(--world-hud-indigo)), color-mix(in srgb, var(--world-hud-indigo) 92%, var(--world-hud-cedar-dark)))"
                   : "rgba(4,8,18,0.46)",
               color: activeZone === zone.id ? "var(--world-hud-parchment)" : "var(--world-hud-muted)",
-              cursor: zone.id === "collab-room" && !canEnterCollabRoom ? "not-allowed" : "pointer",
-              opacity: zone.id === "collab-room" && !canEnterCollabRoom ? 0.58 : 1,
+              cursor: "pointer",
+              opacity: 1,
               fontSize: "14px",
               fontWeight: activeZone === zone.id ? "bold" : "normal",
               backdropFilter: "blur(8px)",
@@ -783,7 +773,7 @@ export function WorldShell({
               transition: "background 120ms ease, color 120ms ease, transform 120ms ease",
             }}
           >
-            {zone.emoji} {zone.id === "collab-room" && collabRoomLabel ? collabRoomLabel : zone.label}
+            {zone.emoji} {zone.label}
             {zone.id === "lobby" && publicInstanceLabel
               ? ` · ${publicInstanceLabel}`
               : ""}
@@ -847,7 +837,7 @@ export function WorldShell({
 
       {/* World channel floating button — bottom left */}
       <Link
-        href="/chat"
+        href="/chat/public"
         className="world-quick-action world-chat-action"
         style={{
           position: "absolute",
@@ -868,7 +858,7 @@ export function WorldShell({
           transition: "transform 120ms ease, filter 120ms ease",
         }}
       >
-        💬 世界频道
+        💬 公共交流
       </Link>
 
       {/* Quest log floating button — bottom right */}

@@ -90,11 +90,11 @@ describe("WorldShell", () => {
     );
   });
 
-  it("renders four zone tab buttons", () => {
+  it("renders five zone tab buttons", () => {
     render(<WorldShell />);
 
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
   });
 
   it("exposes the dojo HUD theme through the accessible world shell", () => {
@@ -110,6 +110,7 @@ describe("WorldShell", () => {
       expect.stringContaining("工位区"),
       expect.stringContaining("协作室"),
       expect.stringContaining("评审区"),
+      expect.stringContaining("Agent 实验室"),
     ]);
     expect(tabs.filter((tab) => tab.getAttribute("aria-selected") === "true")).toHaveLength(1);
     expect(screen.getByLabelText("像素世界画布")).toHaveAttribute("aria-label", "像素世界画布");
@@ -123,7 +124,7 @@ describe("WorldShell", () => {
     expect(tabs[0].textContent).toContain("工作室大厅");
   });
 
-  it("opens the requested Agent entrance zone", () => {
+  it("opens the requested public collaboration zone", () => {
     render(
       <WorldShell
         initialZone="collab-room"
@@ -132,7 +133,7 @@ describe("WorldShell", () => {
       />
     );
 
-    expect(screen.getByRole("tab", { name: "🤝 Morning Forge" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "🤝 协作室" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -142,18 +143,29 @@ describe("WorldShell", () => {
     );
   });
 
-  it("keeps the private collaboration room locked for users without a guild", () => {
-    render(<WorldShell initialZone="collab-room" />);
+  it("opens the public Agent Lab zone without guild membership", () => {
+    render(<WorldShell initialZone="agent-lab" />);
 
-    expect(screen.getByRole("tab", { name: /协作室/ })).toBeDisabled();
-    expect(screen.getByRole("tab", { name: /协作室/ })).toHaveAttribute(
-      "title",
-      "加入工会后开放私有协作室",
+    expect(screen.getByRole("tab", { name: /Agent 实验室/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
     expect(screen.getByLabelText("像素世界画布").closest("section")).toHaveAttribute(
       "data-active-zone",
-      "lobby",
+      "agent-lab",
     );
+  });
+
+  it("opens the public collaboration room without a guild", () => {
+    render(<WorldShell initialZone="collab-room" />);
+
+    expect(screen.getByRole("tab", { name: /协作室/ })).toBeEnabled();
+    expect(screen.getByRole("tab", { name: /协作室/ })).not.toHaveAttribute("title");
+    expect(screen.getByLabelText("像素世界画布").closest("section")).toHaveAttribute(
+      "data-active-zone",
+      "collab-room",
+    );
+    expect(screen.getByRole("link", { name: "💬 公共交流" })).toHaveAttribute("href", "/chat/public");
   });
 
   it("keeps every zone in the same compact top HUD layout", () => {

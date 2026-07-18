@@ -54,6 +54,7 @@ import { PIXEL_DOJO_WORKSTATION_LAYOUT } from "./office-zone-visuals";
 import {
   buildPixelDojoLobbySpritePlan,
   buildPixelDojoSpriteConfig,
+  claimTextureKeyOnce,
   configurePixelDojoTextureFiltering,
   loadPixelDojoSpritesheets,
 } from "./pixel-dojo-runtime";
@@ -493,6 +494,7 @@ const TILESET_KEY = "roguelike-tiles";
 const CHAR_SCALE = 1.5;
 const TILESET_URL =
   "/assets/kenney/roguelike-rpg-pack/Spritesheet/roguelikeSheet_transparent.png";
+const WORLD_TEXTURE_QUEUE_REGISTRY_KEY = "__pixel-world-texture-queue__";
 
 export type WorkstationsLayout = {
   roomRect: { x: number; y: number; width: number; height: number };
@@ -4080,8 +4082,16 @@ function createZoneScene(Phaser: PhaserModule, zoneDef: ZoneDef) {
     }
 
     preload() {
+      const queuedKeys =
+        (this.game.registry.get(WORLD_TEXTURE_QUEUE_REGISTRY_KEY) as Set<string> | undefined) ??
+        new Set<string>();
+      this.game.registry.set(WORLD_TEXTURE_QUEUE_REGISTRY_KEY, queuedKeys);
+
       // Load spritesheet only once (Phaser caches by key)
-      if (!this.textures.exists(TILESET_KEY)) {
+      if (
+        !this.textures.exists(TILESET_KEY) &&
+        claimTextureKeyOnce(queuedKeys, TILESET_KEY)
+      ) {
         this.load.spritesheet(TILESET_KEY, TILESET_URL, {
           frameWidth: TILE_SIZE,
           frameHeight: TILE_SIZE,
@@ -4089,9 +4099,13 @@ function createZoneScene(Phaser: PhaserModule, zoneDef: ZoneDef) {
           spacing: 1,
         });
       }
-      loadPixelDojoSpritesheets(this.load, this.textures);
+      loadPixelDojoSpritesheets(this.load, this.textures, queuedKeys);
       for (const { key, url } of buildWorkstationPreloadEntries()) {
-        if (zoneDef.id === "workstations" || url.includes("/characters/")) {
+        if (
+          (zoneDef.id === "workstations" || url.includes("/characters/")) &&
+          claimTextureKeyOnce(queuedKeys, key) &&
+          !this.textures.exists(key)
+        ) {
           if (!this.textures.exists(key)) this.load.image(key, url);
         }
       }

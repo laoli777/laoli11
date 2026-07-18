@@ -36,6 +36,10 @@ export const PIXEL_DOJO_ZONE_ACCENTS = {
     accent: PIXEL_DOJO_PALETTE.lantern,
     floor: PIXEL_DOJO_PALETTE.parchment,
   },
+  "agent-lab": {
+    accent: PIXEL_DOJO_PALETTE.bamboo,
+    floor: PIXEL_DOJO_PALETTE.cedar,
+  },
 } as const satisfies Record<ZoneId, { accent: number; floor: number }>;
 
 export type PixelDojoZoneAccent =

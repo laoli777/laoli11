@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -10,11 +10,17 @@ import {
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
 import type {
+  AvatarMoveAck,
+  AvatarMoveCommand,
+  AvatarMovement,
   ClassroomSessionStatus,
   ClassroomStage,
   HelpRequest
 } from "contracts";
 import { PrismaService } from "../../prisma/prisma.service";
+import { hashSessionToken } from "../auth/auth.service";
+import { PresenceService } from "./presence.service";
+import { AgentWorldService } from "./agent-world.service";
 
 /**
  * Presence update payload broadcasted to clients in a specific zone.
@@ -22,7 +28,7 @@ import { PrismaService } from "../../prisma/prisma.service";
  * @event presence:update
  * @payload PresencePayload
  * @auth Client must provide a valid session token via handshake auth or query.
- * @room zone:<location> — only clients subscribed to this zone receive the event.
+ * @room zone:<location>:instance:<id> — only clients in the same public instance receive the event.
  */
 export type PresencePayload = {
   userId: string;
@@ -36,7 +42,7 @@ export type PresencePayload = {
  * @event agent-status:update
  * @payload AgentStatusPayload
  * @auth Client must provide a valid session token via handshake auth or query.
- * @room zone:<currentZone> — only clients subscribed to this zone receive the event.
+ * @room zone:<currentZone>:instance:<id> — only clients in the same public instance receive the event.
  */
 export type AgentStatusPayload = {
   studentId: string;
@@ -82,8 +88,19 @@ export type ClassroomHelpUpdatePayload = {
   } & Partial<Omit<HelpRequest, "id" | "status">>;
 };
 
+const realtimeAllowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim())
+  : ["http://localhost:3000", "http://localhost:3100"];
+
 /** Interval for periodic session-expiry checks (milliseconds). */
 const SESSION_CHECK_INTERVAL_MS = 60_000;
+const PUBLIC_WORLD_ZONES = new Set([
+  "main_city",
+  "lobby",
+  "collab-room",
+  "review-station",
+  "agent-lab",
+]);
 
 /**
  * WebSocket gateway handling real-time chat messages, presence, and agent status.
@@ -96,24 +113,33 @@ const SESSION_CHECK_INTERVAL_MS = 60_000;
  * - **Chat rooms**: Each student's chat room is identified by `room-chat-<userId>`.
  *   Students are auto-joined to their own chat room on connection.
  *   Teachers/guests must subscribe via the `chat:subscribe` event.
- * - **Zone rooms**: Identified by `zone:<zoneName>`. Clients subscribe via the
- *   `zone:subscribe` event to receive presence and agent-status updates for a zone.
+ * - **Public zone rooms**: Identified by `zone:<zoneName>:instance:<id>` and capped
+ *   at 10 unique users per instance. Workstations stay private per user.
  *
  * ## Session Expiry (R-029)
  * A periodic timer checks whether the session has expired. If expired, the
  * client is disconnected automatically.
  */
 @WebSocketGateway({
-  cors: { origin: "*" }
+  cors: { origin: realtimeAllowedOrigins, credentials: true }
 })
 @Injectable()
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(RealtimeGateway.name);
+  private readonly presence: PresenceService;
+  private readonly agentWorld?: AgentWorldService;
 
   /** Maps client IDs to their session-check interval timers (R-029). */
   private readonly sessionTimers = new Map<string, ReturnType<typeof setInterval>>();
 
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() @Inject(PresenceService) presence?: PresenceService,
+    @Optional() @Inject(AgentWorldService) agentWorld?: AgentWorldService,
+  ) {
+    this.presence = presence ?? new PresenceService();
+    this.agentWorld = agentWorld;
+  }
 
   @WebSocketServer()
   server!: Server;
@@ -133,15 +159,31 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * @param client The connecting Socket.IO socket.
    */
   async handleConnection(client: Socket) {
+    const cookieHeader = client.handshake.headers?.cookie;
+    const encodedCookieToken =
+      typeof cookieHeader === "string"
+        ? cookieHeader.match(/(?:^|;\s*)agent-guild-session-token=([^;]+)/)?.[1]
+        : undefined;
+    let cookieToken: string | undefined;
+    try {
+      cookieToken = encodedCookieToken
+        ? decodeURIComponent(encodedCookieToken)
+        : undefined;
+    } catch {
+      client.disconnect();
+      return;
+    }
     const token =
-      client.handshake.auth?.token || client.handshake.query?.token;
+      client.handshake.auth?.token ||
+      client.handshake.query?.token ||
+      cookieToken;
     if (!token) {
       client.disconnect();
       return;
     }
 
     const session = await this.prisma.userSession.findUnique({
-      where: { token: String(token) }
+      where: { token: hashSessionToken(String(token)) }
     });
 
     if (!session || session.expiresAt < new Date()) {
@@ -151,18 +193,27 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
     client.data = client.data ?? {};
     client.data.userId = session.userId;
+    const publicInstance = this.presence.ensurePublicInstance(session.userId);
+    client.data.publicInstanceId = publicInstance.id;
+    if (this.presence.connect(session.userId, client.id) && this.server) {
+      this.broadcastPresence(
+        { userId: session.userId, location: "main_city", state: "online" },
+        publicInstance.id,
+      );
+    }
 
     // R-004/A-005: Join the client to their personal chat room so they
     // receive chat:message events for messages in their own room.
     const chatRoomId = `room-chat-${session.userId}`;
     await client.join(chatRoomId);
+    await client.join(`workstation:${session.userId}`);
     this.logger.log(`Client ${client.id} joined chat room: ${chatRoomId}`);
 
     // R-029: Set up periodic session-expiry check.
     const timer = setInterval(async () => {
       try {
         const current = await this.prisma.userSession.findUnique({
-          where: { token: String(token) }
+          where: { token: hashSessionToken(String(token)) }
         });
         if (!current || current.expiresAt < new Date()) {
           this.logger.log(
@@ -193,6 +244,17 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       clearInterval(timer);
       this.sessionTimers.delete(client.id);
     }
+    const userId = client.data?.userId;
+    if (typeof userId === "string" && this.presence.disconnect(userId, client.id)) {
+      const instanceId = this.presence.getPublicInstance(userId)?.id;
+      if (this.server) {
+        this.broadcastPresence(
+          { userId, location: "main_city", state: "offline" },
+          instanceId,
+        );
+      }
+      this.presence.releasePublicInstance(userId);
+    }
   }
 
   /**
@@ -213,11 +275,45 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (!data?.roomId) {
       return { error: "roomId is required" };
     }
+    const userId = client.data?.userId;
+    if (!userId) {
+      return { error: "Authentication required" };
+    }
+    if (!(await this.canSubscribeToChatRoom(String(userId), data.roomId))) {
+      return { error: "forbidden" };
+    }
     await client.join(data.roomId);
     this.logger.log(
       `Client ${client.id} subscribed to chat room: ${data.roomId}`
     );
     return { roomId: data.roomId };
+  }
+
+  private async canSubscribeToChatRoom(userId: string, roomId: string) {
+    if (!roomId.startsWith("room-chat-")) return false;
+    const ownerId = roomId.slice("room-chat-".length);
+    if (!ownerId) return false;
+
+    const user = await this.prisma.user?.findUnique?.({
+      where: { id: userId },
+      select: { role: true }
+    });
+    const owner = await this.prisma.user?.findUnique?.({
+      where: { id: ownerId },
+      select: { role: true }
+    });
+    if (!user || owner?.role !== "student") return false;
+    if (userId === ownerId || user.role === "teacher") return true;
+
+    const grant = await this.prisma.roomAccessGrant?.findFirst?.({
+      where: {
+        roomId,
+        granteeId: userId,
+        status: "approved",
+        expiresAt: { gt: new Date() }
+      }
+    });
+    return Boolean(grant);
   }
 
   /**
@@ -245,7 +341,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    *
    * @event zone:subscribe
    * @payload `{ zone: string }` — the zone name to subscribe to.
-   * @returns `{ zone: string }` on success.
+   * @returns The zone plus assigned public instance metadata on success.
    */
   @SubscribeMessage("zone:subscribe")
   async handleZoneSubscribe(
@@ -255,10 +351,56 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     if (!data?.zone) {
       return { error: "zone is required" };
     }
-    const zoneRoom = `zone:${data.zone}`;
+    const userId = client.data?.userId;
+    if (!userId) return { error: "Authentication required" };
+    if (data.zone !== "workstations" && !PUBLIC_WORLD_ZONES.has(data.zone)) {
+      return { error: "invalid zone" };
+    }
+
+    const publicInstance = this.presence.ensurePublicInstance(String(userId));
+    client.data.publicInstanceId = publicInstance.id;
+    let zoneRoom: string;
+    if (data.zone === "workstations") {
+      zoneRoom = `workstation:${userId}`;
+    } else if (data.zone === "collab-room") {
+      const membership = await this.prisma.guildMembership.findFirst({
+        where: { userId: String(userId), status: "active" },
+        select: { guildId: true }
+      });
+      if (!membership) return { error: "guild membership required" };
+      zoneRoom = this.guildZoneRoom(membership.guildId);
+      client.data.guildId = membership.guildId;
+    } else {
+      zoneRoom = this.publicZoneRoom(data.zone, publicInstance.id);
+    }
     await client.join(zoneRoom);
     this.logger.log(`Client ${client.id} joined zone: ${zoneRoom}`);
-    return { zone: data.zone };
+    return {
+      zone: data.zone,
+      instanceId: publicInstance.id,
+      instanceLabel: publicInstance.label,
+      capacity: publicInstance.capacity,
+    };
+  }
+
+  @SubscribeMessage("avatar:move")
+  async handleAvatarMove(
+    @MessageBody() data: AvatarMoveCommand,
+    @ConnectedSocket() client: Socket,
+  ): Promise<AvatarMoveAck> {
+    if (!client.data?.userId) {
+      return { accepted: false, reason: "authentication_required" };
+    }
+    if (!this.agentWorld) {
+      return { accepted: false, reason: "invalid_target" };
+    }
+
+    const result = await this.agentWorld.moveAvatar(
+      String(client.data.userId),
+      data,
+    );
+    if (result.accepted) await this.broadcastAvatarMovement(result.movement);
+    return result;
   }
 
   @SubscribeMessage("classroom:subscribe")
@@ -354,14 +496,17 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * Broadcasts a presence update to all clients in the same zone (R-004/A-005).
    *
    * Instead of a global `server.emit()`, this emits only to clients who have
-   * joined the `zone:<location>` room via the `zone:subscribe` event.
+   * joined the matching `zone:<location>:instance:<id>` room.
    *
    * @event presence:update
    * @payload PresencePayload
-   * @room `zone:<payload.location>`
+   * @room `zone:<payload.location>:instance:<id>`
    */
-  broadcastPresence(payload: PresencePayload) {
-    const zoneRoom = `zone:${payload.location}`;
+  broadcastPresence(payload: PresencePayload, explicitInstanceId?: number) {
+    const instanceId = explicitInstanceId ??
+      this.presence.getPublicInstance(payload.userId)?.id ??
+      this.presence.ensurePublicInstance(payload.userId).id;
+    const zoneRoom = this.publicZoneRoom(payload.location, instanceId);
     this.server.to(zoneRoom).emit("presence:update", payload);
   }
 
@@ -369,15 +514,60 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * Broadcasts an agent status update to all clients in the same zone (R-004/A-005).
    *
    * Instead of a global `server.emit()`, this emits only to clients who have
-   * joined the `zone:<currentZone>` room via the `zone:subscribe` event.
+   * joined the matching public instance room, or the student's private workstation room.
    *
    * @event agent-status:update
    * @payload AgentStatusPayload
-   * @room `zone:<payload.currentZone>`
+   * @room Public instance room or `workstation:<studentId>`
    */
-  broadcastAgentStatus(payload: AgentStatusPayload) {
-    const zoneRoom = `zone:${payload.currentZone}`;
+  async broadcastAgentStatus(payload: AgentStatusPayload) {
+    let zoneRoom: string;
+    if (payload.currentZone === "workstations") {
+      zoneRoom = `workstation:${payload.studentId}`;
+    } else if (payload.currentZone === "collab-room") {
+      const membership = await this.prisma.guildMembership.findFirst({
+        where: { userId: payload.studentId, status: "active" },
+        select: { guildId: true }
+      });
+      if (!membership) return;
+      zoneRoom = this.guildZoneRoom(membership.guildId);
+    } else {
+      zoneRoom = this.publicZoneRoom(
+        payload.currentZone,
+        this.presence.getPublicInstance(payload.studentId)?.id ??
+          this.presence.ensurePublicInstance(payload.studentId).id,
+      );
+    }
     this.server.to(zoneRoom).emit("agent-status:update", payload);
+  }
+
+  async broadcastAvatarMovement(payload: AvatarMovement) {
+    let room: string;
+    if (payload.zone === "workstations") {
+      room = `workstation:${payload.studentId}`;
+    } else if (payload.zone === "collab-room") {
+      const membership = await this.prisma.guildMembership.findFirst({
+        where: { userId: payload.studentId, status: "active" },
+        select: { guildId: true }
+      });
+      if (!membership) return;
+      room = this.guildZoneRoom(membership.guildId);
+    } else {
+      room = this.publicZoneRoom(
+        payload.zone,
+        this.presence.getPublicInstance(payload.studentId)?.id ??
+          this.presence.ensurePublicInstance(payload.studentId).id,
+      );
+    }
+    this.server.to(room).emit("avatar:movement", payload);
+  }
+
+  private publicZoneRoom(zone: string, instanceId: number) {
+    return `zone:${zone}:instance:${instanceId}`;
+  }
+
+  private guildZoneRoom(guildId: string) {
+    return `zone:collab-room:guild:${guildId}`;
   }
 
   /**

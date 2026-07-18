@@ -3,9 +3,18 @@ import {
   buildPixelDojoPreloadEntries,
   buildPixelDojoLobbySpritePlan,
   buildPixelDojoSpriteConfig,
+  claimTextureKeyOnce,
 } from "./pixel-dojo-runtime";
 
 describe("pixel dojo runtime assets", () => {
+  it("queues a shared texture key only once per Phaser game", () => {
+    const queuedKeys = new Set<string>();
+
+    expect(claimTextureKeyOnce(queuedKeys, "roguelike-tiles")).toBe(true);
+    expect(claimTextureKeyOnce(queuedKeys, "roguelike-tiles")).toBe(false);
+    expect([...queuedKeys]).toEqual(["roguelike-tiles"]);
+  });
+
   it("creates one nearest-filtered spritesheet preload entry per production asset", () => {
     const entries = buildPixelDojoPreloadEntries();
 

@@ -34,6 +34,12 @@ function keyForAsset(asset: PixelDojoAssetManifestEntry) {
   return `pixel-dojo-${asset.id.replace(/^dojo-/, "")}`;
 }
 
+export function claimTextureKeyOnce(queuedKeys: Set<string>, key: string): boolean {
+  if (queuedKeys.has(key)) return false;
+  queuedKeys.add(key);
+  return true;
+}
+
 function findAsset(assetId: string) {
   const asset = PIXEL_DOJO_ASSET_MANIFEST.find((entry) => entry.id === assetId);
   if (!asset) throw new Error(`Unknown pixel dojo asset: ${assetId}`);
@@ -99,9 +105,13 @@ type PixelDojoTextureManager = {
 export function loadPixelDojoSpritesheets(
   loader: PixelDojoLoader,
   textures?: PixelDojoTextureManager,
+  queuedKeys?: Set<string>,
 ) {
   for (const entry of buildPixelDojoPreloadEntries()) {
-    if (!textures?.exists(entry.key)) {
+    if (
+      !textures?.exists(entry.key) &&
+      (!queuedKeys || claimTextureKeyOnce(queuedKeys, entry.key))
+    ) {
       loader.spritesheet(entry.key, entry.url, entry.frameConfig);
     }
   }

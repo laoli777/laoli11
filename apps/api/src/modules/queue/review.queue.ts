@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
+import { Injectable, Optional, type OnApplicationShutdown } from "@nestjs/common";
 import { Queue, type JobsOptions } from "bullmq";
 
 export type ReviewQueueJob = {
@@ -16,6 +16,8 @@ export type ReviewQueuePort = {
     data: ReviewQueuePayload,
     opts: JobsOptions
   ): Promise<unknown>;
+  waitUntilReady?(): Promise<unknown>;
+  getJobCounts?(): Promise<unknown>;
   close?(): Promise<void>;
 };
 
@@ -28,6 +30,14 @@ export function getReviewQueueConnection() {
   };
 }
 
+export function isReviewQueueConfigured() {
+  return Boolean(process.env.REDIS_URL?.trim());
+}
+
+export function isReviewQueueRequired() {
+  return process.env.REVIEW_QUEUE_REQUIRED === "1";
+}
+
 export function createReviewQueue(): ReviewQueuePort {
   return new Queue(REVIEW_QUEUE_NAME, {
     connection: getReviewQueueConnection()
@@ -38,9 +48,12 @@ export function createReviewQueue(): ReviewQueuePort {
 export class ReviewQueueService implements OnApplicationShutdown {
   private queue?: ReviewQueuePort;
 
-  constructor(private readonly queueFactory = createReviewQueue) {}
+  constructor(@Optional() private readonly queueFactory = createReviewQueue) {}
 
   async enqueue(submissionId: string): Promise<ReviewQueueJob> {
+    if (this.queueFactory === createReviewQueue && !isReviewQueueConfigured()) {
+      throw new Error("Review queue is disabled because REDIS_URL is not configured");
+    }
     const queue = this.getQueue();
     const jobId = `review-${submissionId}`;
 
@@ -49,6 +62,11 @@ export class ReviewQueueService implements OnApplicationShutdown {
       { submissionId },
       {
         jobId,
+        attempts: 3,
+        backoff: {
+          type: "exponential",
+          delay: 2_000
+        },
         removeOnComplete: true,
         removeOnFail: 100
       }
@@ -62,6 +80,17 @@ export class ReviewQueueService implements OnApplicationShutdown {
 
   async onApplicationShutdown() {
     await this.queue?.close?.();
+  }
+
+  async checkHealth(): Promise<"up" | "disabled"> {
+    if (this.queueFactory === createReviewQueue && !isReviewQueueConfigured()) {
+      return "disabled";
+    }
+
+    const queue = this.getQueue();
+    await queue.waitUntilReady?.();
+    await queue.getJobCounts?.();
+    return "up";
   }
 
   private getQueue() {

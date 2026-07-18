@@ -15,6 +15,7 @@ describe("pixel dojo theme", () => {
 
   it("has one accent contract for every stable zone id", () => {
     expect(Object.keys(PIXEL_DOJO_ZONE_ACCENTS).sort()).toEqual([
+      "agent-lab",
       "collab-room",
       "lobby",
       "review-station",

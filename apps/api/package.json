@@ -4,17 +4,30 @@
   "private": true,
   "scripts": {
     "start:dev": "nest start --watch",
+    "start": "node dist/src/main.js",
+    "start:postgres": "prisma generate --schema prisma/postgresql/schema.prisma && nest build && node dist/src/main.js",
+    "start:worker": "node dist/src/review-worker.js",
+    "start:worker:dev": "nest start --watch --entryFile review-worker",
     "build": "nest build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prisma:generate:sqlite": "prisma generate --schema prisma/schema.prisma",
+    "prisma:generate:postgres": "prisma generate --schema prisma/postgresql/schema.prisma"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
     "@nestjs/platform-express": "^11.1.6",
     "@nestjs/platform-socket.io": "^11.1.6",
+    "@nestjs/swagger": "^11.4.5",
+    "@nestjs/throttler": "^6.5.0",
     "@nestjs/websockets": "^11.1.6",
     "@prisma/client": "^6.12.0",
+    "bcrypt": "^6.0.0",
     "bullmq": "^5.79.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "contracts": "workspace:*",
+    "openai": "^6.45.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "socket.io": "^4.8.1"
@@ -22,6 +35,8 @@
   "devDependencies": {
     "@nestjs/cli": "^11.0.7",
     "@nestjs/testing": "^11.1.6",
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^24.0.15",
     "@types/supertest": "^6.0.3",
     "prisma": "^6.12.0",
