@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>火星救援：曙光号 · 火箭控制台</title>
+<style>
+  :root {
+    --kimi-font-sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --kimi-font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    --kimi-color-text-primary: #e8eaf0;
+    --kimi-color-text-secondary: #aab0c0;
+    --kimi-color-text-tertiary: #7d8398;
+    --kimi-color-text-quaternary: #565d72;
+    --kimi-color-border: #2c3244;
+    --kimi-color-surface: #1a1e2a;
+    --kimi-color-surface-raised: #202536;
+    --kimi-color-surface-muted: #262c40;
+    --kimi-color-surface-strong: #2a3149;
+    --kimi-color-accent: #ff7a45;
+    --kimi-color-positive: #3fce8f;
+    --kimi-color-warning: #ffc53d;
+    --kimi-color-danger: #ff5f56;
+  }
+  html, body { margin: 0; padding: 0; background: #12141d; }
+  body { font-family: var(--kimi-font-sans); color: var(--kimi-color-text-primary); padding: 18px 14px; display: flex; justify-content: center; }
+  .widget { max-inline-size: 720px; inline-size: 100%; display: grid; gap: 12px; }
+  .w-title { margin: 0; font-size: 16px; font-weight: 500; line-height: 1.3; }
+  .w-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--kimi-color-text-secondary); line-height: 1.45; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--kimi-color-positive); margin-inline-start: 8px; }
+  .live i { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--kimi-color-positive); animation: pulse 1.2s ease-in-out infinite; }
+  .live.idle { color: var(--kimi-color-text-tertiary); }
+  .live.idle i { background: var(--kimi-color-text-tertiary); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }
+
+  /* 控制台面板 */
+  .console { border: 1px solid var(--kimi-color-border); border-radius: 10px; padding: 12px; background: linear-gradient(180deg, var(--kimi-color-surface-raised), var(--kimi-color-surface)); display: grid; gap: 12px; position: relative; }
+  .console::before, .console::after { content: ""; position: absolute; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--kimi-color-surface-strong); border: 1px solid var(--kimi-color-border); top: 6px; }
+  .console::before { inset-inline-start: 6px; }
+  .console::after { inset-inline-end: 6px; }
+  .con-cap { font-size: 11px; color: var(--kimi-color-text-tertiary); letter-spacing: 0.08em; font-family: var(--kimi-font-mono); }
+
+  /* 氧气表（燃料表样式） */
+  .gauge-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .g-label { font-size: 11.5px; color: var(--kimi-color-text-secondary); font-family: var(--kimi-font-mono); white-space: nowrap; }
+  .g-track { position: relative; inline-size: 240px; max-inline-size: 46vw; block-size: 14px; border: 1px solid var(--kimi-color-border); border-radius: 7px; background: var(--kimi-color-surface); overflow: hidden; }
+  .g-fill { block-size: 100%; inline-size: 100%; background: linear-gradient(90deg, #2ba876, var(--kimi-color-positive)); transition: inline-size 0.4s ease; }
+  .g-track.low .g-fill { background: linear-gradient(90deg, var(--kimi-color-danger), var(--kimi-color-warning)); }
+  .g-ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 1px), rgba(10, 12, 20, 0.55) calc(100% / 14 - 1px) calc(100% / 14)); pointer-events: none; }
+  .o2val { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .o2val small { font-size: 12px; font-weight: 400; color: var(--kimi-color-text-tertiary); margin-inline-start: 4px; }
+
+  /* 系统状态灯 */
+  .lamps { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .lamps .lcap { font-size: 11px; color: var(--kimi-color-text-tertiary); font-family: var(--kimi-font-mono); }
+  .lamp { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--kimi-color-text-secondary); border: 1px solid var(--kimi-color-border); border-radius: 8px; padding: 4px 10px; line-height: 1.3; background: var(--kimi-color-surface); }
+  .lamp .ldot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--kimi-color-danger); box-shadow: 0 0 6px 0 var(--kimi-color-danger); }
+  .lamp.fixed { color: var(--kimi-color-text-primary); }
+  .lamp.fixed .ldot { background: var(--kimi-color-positive); box-shadow: 0 0 7px 1px var(--kimi-color-positive); }
+  .lamp.wait .ldot { background: var(--kimi-color-warning); box-shadow: 0 0 7px 1px var(--kimi-color-warning); animation: pulse 1.2s ease-in-out infinite; }
+
+  /* 物资舱 */
+  .inv { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .inv .icap { font-size: 11px; color: var(--kimi-color-text-tertiary); font-family: var(--kimi-font-mono); }
+  .ichip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--kimi-color-text-primary); border: 1px solid var(--kimi-color-border); border-radius: 999px; padding: 3px 9px; line-height: 1.3; background: var(--kimi-color-surface-raised); }
+  .ichip.empty { color: var(--kimi-color-text-quaternary); border-style: dashed; background: transparent; }
+
+  /* 火箭图 */
+  .shipwrap svg { display: block; inline-size: 100%; block-size: auto; }
+  .room rect.shell { fill: var(--kimi-color-surface-muted); stroke: var(--kimi-color-border); stroke-width: 1; }
+  .room.unexp rect.shell { stroke-dasharray: 5 4; fill: transparent; }
+  .room text { font-family: var(--kimi-font-sans); pointer-events: none; user-select: none; }
+  .flame { animation: flick 0.35s ease-in-out infinite alternate; transform-origin: 320px 348px; }
+  @keyframes flick { from { opacity: 0.7; transform: scaleY(0.92); } to { opacity: 1; transform: scaleY(1.04); } }
+  @media (prefers-reduced-motion: reduce) { .flame { animation: none; } }
+
+  /* 提示卡（等待开局 / 人类协助 / 结局） */
+  .notice { border: 1px solid var(--kimi-color-border); border-radius: 8px; padding: 10px 12px; background: var(--kimi-color-surface-raised); display: grid; gap: 6px; }
+  .notice.warn { border-color: var(--kimi-color-warning); }
+  .notice.win { border-color: var(--kimi-color-positive); }
+  .notice.lose { border-color: var(--kimi-color-danger); }
+  .notice .nt { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.4; }
+  .notice .nd { margin: 0; font-size: 12.5px; color: var(--kimi-color-text-secondary); line-height: 1.55; }
+  .notice code, .w-sub code { font-family: var(--kimi-font-mono); font-size: 11.5px; background: var(--kimi-color-surface-muted); border-radius: 4px; padding: 1px 5px; }
+  .breath { animation: breath 2s ease-in-out infinite; }
+  @keyframes breath { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) { .breath { animation: none; } }
+
+  /* 日志 */
+  .logcap { font-size: 11px; color: var(--kimi-color-text-tertiary); }
+  .log { max-block-size: 260px; overflow-y: auto; overscroll-behavior: contain; border-block-start: 1px solid var(--kimi-color-border); border-block-end: 1px solid var(--kimi-color-border); padding: 8px 2px; display: grid; gap: 4px; align-content: start; }
+  .lrow { font-family: var(--kimi-font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--kimi-color-text-secondary); }
+  .lrow.gap { block-size: 4px; }
+  .lrow.stat { color: var(--kimi-color-text-tertiary); }
+  .lrow.ok { color: var(--kimi-color-positive); }
+  .lrow.danger { color: var(--kimi-color-danger); }
+  .lrow.human { color: var(--kimi-color-warning); }
+  .lrow.win { color: var(--kimi-color-positive); font-weight: 500; }
+  .lrow.cmd { color: var(--kimi-color-accent); }
+</style>
+</head>
+<body>
+<main class="widget">
+  <header>
+    <h1 class="w-title">🚀 火星救援：曙光号 · 火箭控制台<span class="live idle" id="live"><i></i><span id="liveTxt">未连接</span></span></h1>
+    <p class="w-sub">Agent 正在终端里用 <code>python game.py</code> 命令游玩，此页面只读转播、每秒自动刷新，你无法也无需操作。你唯一要做的：它求助时，口头告诉它选 A 还是 B。</p>
+  </header>
+
+  <section class="notice" id="setupHint" style="display:none">
+    <p class="nt">🔌 暂时读不到对局数据</p>
+    <p class="nd">请确认本页面与 <code>save_state.js</code>（对局开始后由游戏自动生成）在同一个文件夹里，然后稍等片刻，页面每秒都会自动重试。</p>
+  </section>
+
+  <div id="board" style="display:none; display:grid; gap:12px">
+    <section class="console" role="group" aria-label="飞控遥测面板">
+      <div class="con-cap">SLG-417 · FLIGHT TELEMETRY / 飞控遥测</div>
+      <div class="gauge-row">
+        <span class="g-label">O₂ 氧气储量</span>
+        <span class="g-track" id="o2track"><span class="g-fill" id="o2fill"></span><span class="g-ticks"></span></span>
+        <output class="o2val" id="o2val"></output>
+      </div>
+      <div class="lamps" id="faults"></div>
+      <div class="inv" id="inv"></div>
+    </section>
+
+    <section class="shipwrap" aria-label="曙光号火箭结构图">
+      <svg id="rocket" viewBox="0 0 640 400" role="img" aria-label="曙光号火箭结构实况"></svg>
+    </section>
+
+    <section class="notice" id="notice" style="display:none"></section>
+
+    <section aria-label="对局实况">
+      <div class="logcap">📟 任务通信实况（Agent 终端的转播）</div>
+      <div class="log" role="log" aria-live="polite" id="log"></div>
+    </section>
+  </div>
+</main>
+<script>
+/* ================= 火箭控制台：只读转播 =================
+   纯前端：file:// 下用 <script src="save_state.js"> 注入读取（无需任何服务）；
+   http(s) 下用 fetch 读 save_state.json。 */
+const MAXO2 = 14;
+const FAULTS = ['太阳能板', '氧气循环器', '通信天线'];
+const PART = { '太阳能板': '太阳能电板', '氧气循环器': '滤芯', '通信天线': '保险丝' };
+const FICON = { '太阳能板': '☀️', '氧气循环器': '💨', '通信天线': '📡' };
+const IICON = { '太阳能电板': '🔆', '滤芯': '🌀', '保险丝': '⚡', '氧气胶囊': '💊' };
+const RICON = { '驾驶舱': '🖥️', '储物舱': '📦', '实验舱': '🔬', '气闸舱': '🚪' };
+const $ = id => document.getElementById(id);
+
+function tick() {
+  if (location.protocol === 'file:') {
+    const sc = document.createElement('script');
+    sc.src = 'save_state.js?_=' + Date.now();
+    sc.onload = () => {
+      const s = window.__SLG_STATE__;
+      if (sc.remove) sc.remove();
+      if (s) render(s, null); else renderWaiting(true);
+    };
+    sc.onerror = () => { if (sc.remove) sc.remove(); renderWaiting(true); };
+    (document.head || document.body).appendChild(sc);
+  } else {
+    fetch('save_state.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(r => {
+        if (!r.ok) { renderWaiting(true); return null; }
+        return r.json().then(s => render(s, r.headers.get('Last-Modified')));
+      })
+      .catch(() => {
+        $('setupHint').style.display = '';
+        $('board').style.display = 'none';
+        setLive(false, '未连接');
+      });
+  }
+}
+
+function setLive(on, txt) {
+  $('live').classList.toggle('idle', !on);
+  $('liveTxt').textContent = txt;
+}
+
+/* ---------------- 渲染 ---------------- */
+function renderStatus(s, secs) {
+  const pct = Math.max(0, Math.min(1, s.oxygen / MAXO2)) * 100;
+  $('o2fill').style.inlineSize = pct + '%';
+  $('o2track').classList.toggle('low', s.oxygen <= 3);
+  $('o2val').innerHTML = `${s.oxygen}<small>/14 氧气 · 行动 ${s.actions} 次${secs != null ? ` · 用时约 ${secs} 秒` : ''}</small>`;
+  $('faults').innerHTML = `<span class="lcap">SYS 系统状态</span>` + FAULTS.map(f => {
+    let cls = 'lamp', st = '待修';
+    if (f === '通信天线' && s.tuned) { cls += ' fixed'; st = `已修 · 频段${s.tune_choice}`; }
+    else if (f === '通信天线' && s.repaired[f]) { cls += ' wait'; st = '待调频'; }
+    else if (s.repaired[f]) { cls += ' fixed'; st = '已修复'; }
+    return `<span class="${cls}"><i class="ldot"></i>${FICON[f]} ${f} · ${st}</span>`;
+  }).join('');
+  const chips = (s.inventory || []).map(i => `<span class="ichip">${IICON[i] || '▫️'} ${i}</span>`).join('');
+  $('inv').innerHTML = `<span class="icap">CARGO 物资舱</span>` + (chips || `<span class="ichip empty">空</span>`);
+}
+
+function ic(x, y, ch, fs, op, title, fill) {
+  return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}"` +
+    (op != null ? ` opacity="${op}"` : '') + (fill ? ` fill="${fill}"` : '') +
+    `>${ch}${title ? `<title>${title}</title>` : ''}</text>`;
+}
+
+function renderRocket(s) {
+  const power = s.repaired['太阳能板'];
+  const won = s.over && s.won;
+  const cx = 320; // 火箭中轴
+  const acc = 'var(--kimi-color-accent)', pos = 'var(--kimi-color-positive)',
+    warn = 'var(--kimi-color-warning)', dgr = 'var(--kimi-color-danger)',
+    bdr = 'var(--kimi-color-border)', ter = 'var(--kimi-color-text-tertiary)',
+    mut = 'var(--kimi-color-surface-muted)';
+
+  /* 背景：发射场夜空 + 火星 */
+  let h = `<rect x="0" y="0" width="640" height="400" rx="14" fill="${mut}" opacity="0.35"/>`;
+  [[28,26],[96,64],[170,20],[250,50],[420,24],[500,70],[590,110],[610,30],[60,140],[540,160],[140,96],[470,120]].forEach((p, i) => {
+    h += `<circle cx="${p[0]}" cy="${p[1]}" r="${i % 3 === 0 ? 1.6 : 1}" fill="${ter}" opacity="0.55"/>`;
+  });
+  h += `<circle cx="592" cy="52" r="16" fill="${dgr}" opacity="0.22"/><circle cx="587" cy="47" r="3.5" fill="${dgr}" opacity="0.2"/><circle cx="597" cy="58" r="2.5" fill="${dgr}" opacity="0.2"/>`;
+
+  /* 发射台 */
+  h += `<rect x="60" y="370" width="520" height="8" rx="3" fill="${bdr}"/>`;
+  h += `<line x1="120" y1="378" x2="100" y2="396" stroke="${bdr}"/><line x1="520" y1="378" x2="540" y2="396" stroke="${bdr}"/>`;
+  h += `<line x1="235" y1="330" x2="205" y2="370" stroke="${bdr}" stroke-width="1.2"/><line x1="405" y1="330" x2="435" y2="370" stroke="${bdr}" stroke-width="1.2"/>`;
+
+  /* 尾焰：胜利=点火升空；太阳能板修好=发动机待机辉光 */
+  if (won) {
+    h += `<g class="flame">` +
+      `<path d="M 320 396 C 296 372 292 356 320 346 C 348 356 344 372 320 396 Z" fill="${acc}" opacity="0.9"/>` +
+      `<path d="M 320 384 C 306 368 305 358 320 350 C 335 358 334 368 320 384 Z" fill="${warn}"/>` +
+      `</g>`;
+  } else if (power) {
+    h += `<ellipse cx="320" cy="352" rx="16" ry="6" fill="${pos}" opacity="0.45"/>`;
+  }
+
+  /* 发动机舱 + 喷管 */
+  h += `<path d="M 255 294 L 385 294 L 366 330 L 274 330 Z" fill="${mut}" stroke="${bdr}"/>`;
+  [292, 320, 348].forEach(nx => {
+    h += `<path d="M ${nx - 9} 330 L ${nx + 9} 330 L ${nx + 6} 346 L ${nx - 6} 346 Z" fill="${won ? acc : mut}" fill-opacity="${won ? 0.7 : 1}" stroke="${bdr}"/>`;
+  });
+  h += `<text x="320" y="316" text-anchor="middle" font-size="9.5" font-family="var(--kimi-font-mono)" fill="${ter}">SLG-417</text>`;
+
+  /* 尾翼 */
+  h += `<path d="M 237 252 L 206 330 L 237 330 Z" fill="${mut}" stroke="${bdr}"/>`;
+  h += `<path d="M 403 252 L 434 330 L 403 330 Z" fill="${mut}" stroke="${bdr}"/>`;
+
+  /* 通信天线（整流罩侧面） */
+  const antCol = s.tuned ? pos : (s.repaired['通信天线'] ? warn : bdr);
+  h += `<line x1="352" y1="34" x2="376" y2="18" stroke="${antCol}" stroke-width="1.4"/>`;
+  h += `<path d="M 368 18 Q 376 8 384 18" fill="none" stroke="${antCol}" stroke-width="1.6"/>`;
+  h += `<circle cx="376" cy="15" r="2" fill="${antCol}"/>`;
+  if (s.tuned) {
+    h += `<circle cx="376" cy="15" r="6" fill="none" stroke="${pos}" opacity="0.5"/><circle cx="376" cy="15" r="10" fill="none" stroke="${pos}" opacity="0.25"/>`;
+  }
+
+  /* 整流罩（头锥）+ 舷窗 */
+  h += `<path d="M 255 68 C 255 34 284 14 320 14 C 356 14 385 34 385 68 Z" fill="${mut}" stroke="${bdr}"/>`;
+  h += `<circle cx="320" cy="46" r="9" fill="${power ? acc : mut}" fill-opacity="${power ? 0.6 : 1}" stroke="${bdr}"/>`;
+
+  /* 舱段（自下而上堆叠）：驾驶舱 / 实验舱 / 储物舱 / 气闸舱 */
+  const rooms = [
+    { p: '驾驶舱', y: 68 }, { p: '实验舱', y: 126 },
+    { p: '储物舱', y: 184 }, { p: '气闸舱', y: 242 }];
+  rooms.forEach(r => {
+    const my = r.y, mh = 52, mx = 255, mw = 130, mid = mx + mw / 2;
+    const looked = (s.looked || []).includes(r.p);
+    h += `<g class="room${looked ? '' : ' unexp'}">`;
+    h += `<rect class="shell" x="${mx}" y="${my}" width="${mw}" height="${mh}" rx="7"`;
+    if (looked && power) h += ` style="stroke:${acc}; stroke-opacity:0.55"`;
+    h += `/>`;
+    if (!looked) {
+      h += ic(mid, my + 30, '？', 22, null, null, ter);
+    } else if (r.p === '驾驶舱') {
+      h += ic(mid - 14, my + 26, '🖥️', 19, null, '主屏幕：故障清单');
+      h += ic(mid + 22, my + 26, '🔁', 12, 0.85, '重启终端');
+      FAULTS.forEach((f, i) => {
+        let col = dgr;
+        if (f === '通信天线' && s.tuned) col = pos;
+        else if (f === '通信天线' && s.repaired[f]) col = warn;
+        else if (s.repaired[f]) col = pos;
+        h += `<circle cx="${mid - 20 + i * 20}" cy="${my + 10}" r="4" fill="${col}"><title>${FICON[f]} ${f}</title></circle>`;
+      });
+    } else if (r.p === '储物舱') {
+      const pTaken = (s.taken || []).includes('太阳能电板'), fTaken = (s.taken || []).includes('保险丝');
+      h += ic(mid - 28, my + 26, '🔆', 18, pTaken ? 0.22 : 1, `太阳能电板${pTaken ? '（已拿取）' : ''}`);
+      h += ic(mid + 2, my + 26, s.locker_open ? '🔓' : '🔒', 16, null, s.locker_open ? '储物柜已解锁' : '储物柜（3 位数字密码）');
+      if (s.locker_open) h += ic(mid + 30, my + 26, '⚡', 16, fTaken ? 0.22 : 1, `保险丝${fTaken ? '（已拿取）' : ''}`);
+    } else if (r.p === '实验舱') {
+      const fTaken = (s.taken || []).includes('滤芯');
+      h += ic(mid - 28, my + 26, '🌀', 18, fTaken ? 0.22 : 1, `滤芯${fTaken ? '（已拿取）' : ''}`);
+      h += ic(mid + 2, my + 26, '🖼️', 15, null, '任务合影：曙光号 SLG-417 首航纪念');
+      h += ic(mid + 30, my + 26, '📖', 15, null, '维修手册：储物柜密码 = 任务编号后三位');
+    } else {
+      const cTaken = (s.taken || []).includes('氧气胶囊');
+      h += ic(mid - 16, my + 26, '💊', 18, cTaken ? 0.22 : 1, `氧气胶囊${cTaken ? '（已拿取）' : ''}`);
+      h += ic(mid + 16, my + 26, '🧰', 15, null, '应急箱');
+    }
+    h += `<text x="${mid}" y="${my + mh - 7}" text-anchor="middle" font-size="10.5" fill="var(--kimi-color-text-primary)">${RICON[r.p]} ${r.p}</text>`;
+    h += `</g>`;
+  });
+  $('rocket').innerHTML = h;
+}
+
+function renderNotice(s) {
+  const n = $('notice');
+  if (!s.started && !s.over) { renderWaiting(false); return; }
+  if (s.over) {
+    n.className = 'notice ' + (s.won ? 'win' : 'lose');
+    n.innerHTML = s.won
+      ? `<p class="nt">🏆 Agent 拯救了曙光号！</p><p class="nd">行动 ${s.actions} 次 · 剩余氧气 ${s.oxygen}/${MAXO2} · 通信频段 ${s.tune_choice}（感谢人类玩家的选择）。想再看一局，让 Agent 执行 <code>python game.py reset</code> 后重新开始。</p>`
+      : `<p class="nt">💀 氧气耗尽，任务失败</p><p class="nd">Agent 修好了 ${FAULTS.filter(f => s.repaired[f]).length}/3 处故障，共行动 ${s.actions} 次。让它执行 <code>python game.py reset</code> 可以再试一局。</p>`;
+    n.style.display = '';
+    return;
+  }
+  if (s.repaired['通信天线'] && !s.tuned) {
+    n.className = 'notice warn breath';
+    n.innerHTML = `<p class="nt">⚠️ Agent 正在等待人类协助</p><p class="nd">它不能自己决定——请直接告诉它：<b>频段选 A 还是 B？</b>它会在终端输入 <code>python game.py tune A</code> 或 <code>tune B</code>。</p>`;
+    n.style.display = '';
+    return;
+  }
+  n.style.display = 'none';
+}
+
+function renderWaiting(noFile) {
+  $('setupHint').style.display = 'none';
+  $('board').style.display = 'grid';
+  setLive(true, '已连接 · 等待开局');
+  const n = $('notice');
+  n.className = 'notice breath';
+  n.innerHTML = `<p class="nt">📡 等待 Agent 开局……</p><p class="nd">${noFile ? '还没有任何对局记录。' : ''}Agent 在终端执行 <code>python game.py start</code> 后，这里会立刻开始转播。</p>`;
+  n.style.display = '';
+  renderRocket({ repaired: {}, looked: [], taken: [], inventory: [] });
+  $('log').innerHTML = '';
+  $('o2fill').style.inlineSize = '100%';
+  $('o2track').classList.remove('low');
+  $('o2val').innerHTML = `14<small>/14 氧气</small>`;
+  $('faults').innerHTML = `<span class="lcap">SYS 系统状态</span>` + FAULTS.map(f => `<span class="lamp"><i class="ldot"></i>${FICON[f]} ${f} · 待修</span>`).join('');
+  $('inv').innerHTML = `<span class="icap">CARGO 物资舱</span><span class="ichip empty">空</span>`;
+}
+
+function logCls(t) {
+  const x = t.trim();
+  if (!x) return 'gap';
+  if (x.startsWith('📊')) return 'stat';
+  if (/^(✅|🔓|🔧|💊)/.test(x)) return 'ok';
+  if (/^(❌|💀|🚫)/.test(x)) return 'danger';
+  if (/^(⚠️|🆘|📡|🎙️)/.test(x)) return 'human';
+  if (/^(🎉|🏆)/.test(x)) return 'win';
+  if (/^python game\.py/.test(x) || /^›/.test(x)) return 'cmd';
+  return 'info';
+}
+
+function renderLog(s) {
+  const box = $('log');
+  box.innerHTML = (s.live_log || []).map(line => {
+    const c = logCls(line);
+    return c === 'gap' ? '<div class="lrow gap"></div>' : `<div class="lrow ${c}"></div>`;
+  }).join('');
+  const rows = box.children;
+  const lines = s.live_log || [];
+  for (let i = 0, j = 0; i < lines.length; i++, j++) {
+    if (logCls(lines[i]) !== 'gap') rows[j].textContent = lines[i];
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function render(s, lastMod) {
+  $('setupHint').style.display = 'none';
+  $('board').style.display = 'grid';
+  const secs = s.start_ts
+    ? Math.max(0, Math.round(((lastMod ? Date.parse(lastMod) : Date.now()) - s.start_ts * 1000) / 1000))
+    : null;
+  setLive(true, s.over ? '对局结束' : '转播中');
+  if (!s.started && !s.over) { renderWaiting(false); return; }
+  renderStatus(s, secs);
+  renderRocket(s);
+  renderNotice(s);
+  renderLog(s);
+}
+
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
