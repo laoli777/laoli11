@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="16" viewBox="0 0 64 16" shape-rendering="crispEdges">
-  <!-- lantern spark, drifting leaf, screen glint, and water ripple -->
-  <path d="M7 1h2v4h2v2H9v4H7V7H5V5h2z" fill="#f2c46d"/>
-  <path d="M22 3h5v2h-2v4h-2V7h-3V5h2z" fill="#6b7f45"/><rect x="24" y="10" width="2" height="2" fill="#5f7f3a"/>
-  <path d="M39 2h2v5h5v2h-5v5h-2V9h-5V7h5z" fill="#e8d8b8"/>
-  <path d="M50 5h14v2H50zm3 4h8v2h-8z" fill="#3e8192"/><path d="M54 3h4v1h-4zM56 12h2v1h-2z" fill="#e8d8b8"/>
-</svg>
