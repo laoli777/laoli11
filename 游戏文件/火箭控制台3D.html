@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>曙光号 · 3D 火箭任务</title>
+<style>
+  :root {
+    --cy: #3ee6ff;
+    --cy-dim: rgba(62, 230, 255, 0.35);
+    --amber: #ffc53d;
+    --green: #3fce8f;
+    --red: #ff5f56;
+    --tx: #d8ecf5;
+    --tx-dim: #7d94a8;
+    --panel-bg: rgba(8, 14, 30, 0.62);
+    --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #04060e; }
+  body { font-family: var(--sans); color: var(--tx); }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+
+  /* ---------- 右侧控制面板 ---------- */
+  .panel {
+    position: fixed; top: 50%; right: 22px; transform: translateY(-50%);
+    width: 312px; padding: 18px 18px 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--cy-dim);
+    border-radius: 12px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 0 34px rgba(62, 230, 255, 0.12), inset 0 0 60px rgba(62, 230, 255, 0.04);
+    display: grid; gap: 14px; z-index: 10;
+    clip-path: polygon(0 14px, 14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+  }
+  .p-head h1 { margin: 0; font-size: 16.5px; font-weight: 600; letter-spacing: 0.04em; }
+  .p-head .sub { margin-top: 3px; font-family: var(--mono); font-size: 10.5px; color: var(--cy); letter-spacing: 0.22em; opacity: 0.85; }
+  .p-sec { display: grid; gap: 8px; }
+  .p-cap { font-family: var(--mono); font-size: 10px; color: var(--tx-dim); letter-spacing: 0.18em; display: flex; justify-content: space-between; align-items: baseline; }
+  .p-cap b { color: var(--cy); font-weight: 400; }
+
+  /* 氧气格 / 高度条 */
+  .o2cells { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; }
+  .o2cells i { height: 14px; border-radius: 2px; background: rgba(62, 230, 255, 0.08); border: 1px solid rgba(62, 230, 255, 0.18); transition: all 0.35s ease; }
+  .o2cells i.on { background: linear-gradient(180deg, #7ef0ff, #18b8d8); border-color: var(--cy); box-shadow: 0 0 7px rgba(62, 230, 255, 0.55); }
+  .o2cells.low i.on { background: linear-gradient(180deg, #ffd166, #f47c48); border-color: var(--amber); box-shadow: 0 0 7px rgba(255, 197, 61, 0.55); }
+  .alt-track { height: 10px; border-radius: 5px; border: 1px solid rgba(62, 230, 255, 0.25); background: rgba(62, 230, 255, 0.06); overflow: hidden; }
+  .alt-fill { height: 100%; width: 0%; border-radius: 5px; background: linear-gradient(90deg, #1c9fc0, #7ef0ff); box-shadow: 0 0 10px rgba(62, 230, 255, 0.5); transition: width 0.3s linear; }
+  .val { font-family: var(--mono); font-size: 13px; color: var(--tx); }
+  .val small { color: var(--tx-dim); font-size: 10.5px; margin-left: 4px; }
+
+  /* 系统行 */
+  .sys { display: grid; gap: 7px; }
+  .srow { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid rgba(62, 230, 255, 0.14); border-radius: 8px; background: rgba(62, 230, 255, 0.04); transition: border-color 0.4s, background 0.4s; }
+  .srow .sdot { width: 8px; height: 8px; border-radius: 50%; background: #55617a; flex: none; transition: all 0.4s; }
+  .srow.fault { border-color: rgba(255, 95, 86, 0.55); background: rgba(255, 95, 86, 0.07); }
+  .srow.fault .sdot { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink 0.45s ease-in-out infinite alternate; }
+  .srow.fixed { border-color: rgba(63, 206, 143, 0.45); background: rgba(63, 206, 143, 0.07); }
+  .srow.fixed .sdot { background: var(--green); box-shadow: 0 0 8px var(--green); animation: none; }
+  @keyframes blink { from { opacity: 1; } to { opacity: 0.25; } }
+  .srow .sname { font-size: 12.5px; flex: 1; min-width: 0; }
+  .srow .sst { font-family: var(--mono); font-size: 10px; color: var(--tx-dim); flex: none; }
+  .srow.fault .sst { color: var(--red); }
+  .srow.fixed .sst { color: var(--green); }
+  .rbtn {
+    flex: none; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em;
+    color: var(--cy); background: rgba(62, 230, 255, 0.08); border: 1px solid var(--cy-dim);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; transition: all 0.25s;
+  }
+  .rbtn:hover:not(:disabled) { background: rgba(255, 197, 61, 0.18); border-color: rgba(255, 197, 61, 0.5); color: var(--amber); box-shadow: 0 0 10px rgba(255, 197, 61, 0.3); }
+  .srow.fault .rbtn { color: var(--amber); border-color: rgba(255, 197, 61, 0.45); animation: btnbreath 1.2s ease-in-out infinite; }
+  @keyframes btnbreath { 0%,100% { box-shadow: 0 0 4px rgba(255,197,61,0.2); } 50% { box-shadow: 0 0 12px rgba(255,197,61,0.55); } }
+  .rbtn:disabled { color: var(--tx-dim); border-color: rgba(125, 148, 168, 0.25); background: transparent; cursor: default; box-shadow: none; animation: none; }
+
+  /* 发射按钮 */
+  .launch {
+    font-family: var(--mono); font-size: 14px; font-weight: 600; letter-spacing: 0.12em;
+    color: #08131f; padding: 11px 0; border: none; border-radius: 9px; cursor: pointer;
+    background: linear-gradient(90deg, #ff9a5c, #ffc53d);
+    box-shadow: 0 0 22px rgba(255, 154, 92, 0.45); transition: all 0.3s;
+  }
+  .launch:hover:not(:disabled) { box-shadow: 0 0 32px rgba(255, 154, 92, 0.75); transform: translateY(-1px); }
+  .launch:disabled { background: rgba(62, 230, 255, 0.1); color: var(--cy); box-shadow: none; cursor: default; border: 1px solid var(--cy-dim); transform: none; }
+
+  /* Agent 自动驾驶开关 */
+  .abtn {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; padding: 7px 0;
+    color: var(--green); background: rgba(63, 206, 143, 0.08); border: 1px solid rgba(63, 206, 143, 0.4);
+    border-radius: 8px; cursor: pointer; transition: all 0.25s;
+  }
+  .abtn:hover { background: rgba(63, 206, 143, 0.18); }
+  .abtn.off { color: var(--tx-dim); border-color: rgba(125, 148, 168, 0.3); background: transparent; }
+
+  /* Toast 警告 */
+  #toasts { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 30; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .toast { font-size: 12.5px; padding: 8px 16px; border-radius: 999px; backdrop-filter: blur(8px); animation: tdrop 0.35s ease; transition: opacity 0.4s, transform 0.4s; }
+  .toast.warn { color: #3d2e00; background: linear-gradient(90deg, #ffd166, #ffe9a8); box-shadow: 0 0 22px rgba(255, 197, 61, 0.45); }
+  .toast.ok { color: #06210f; background: linear-gradient(90deg, #4fe0a0, #7ef0ff); box-shadow: 0 0 22px rgba(63, 206, 143, 0.45); }
+  .toast.out { opacity: 0; transform: translateY(-10px); }
+  @keyframes tdrop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+
+  /* 问答弹窗 */
+  .quiz-mask { position: fixed; inset: 0; z-index: 25; display: none; align-items: center; justify-content: center; background: rgba(3, 6, 14, 0.55); backdrop-filter: blur(4px); }
+  .quiz-mask.show { display: flex; }
+  .quiz-card { width: min(420px, calc(100vw - 40px)); padding: 20px; border-radius: 14px; background: rgba(10, 18, 36, 0.92); border: 1px solid var(--cy-dim); box-shadow: 0 0 44px rgba(62, 230, 255, 0.2); display: grid; gap: 12px; animation: qpop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  @keyframes qpop { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .q-cap { font-family: var(--mono); font-size: 10.5px; color: var(--amber); letter-spacing: 0.16em; }
+  .q-text { margin: 0; font-size: 14.5px; line-height: 1.6; }
+  .qopt { text-align: left; font-size: 13px; padding: 10px 13px; border-radius: 9px; cursor: pointer; color: var(--tx); background: rgba(62, 230, 255, 0.06); border: 1px solid rgba(62, 230, 255, 0.22); transition: all 0.25s; font-family: var(--sans); }
+  .qopt:hover:not(:disabled) { background: rgba(62, 230, 255, 0.16); box-shadow: 0 0 10px rgba(62, 230, 255, 0.25); }
+  .qopt:disabled { cursor: default; }
+  .qopt.right { border-color: var(--green); background: rgba(63, 206, 143, 0.15); color: var(--green); box-shadow: 0 0 12px rgba(63, 206, 143, 0.35); }
+  .qopt.wrong { border-color: var(--red); background: rgba(255, 95, 86, 0.12); color: var(--red); }
+  .q-feed { margin: 0; min-height: 20px; font-size: 12.5px; font-weight: 600; }
+  .q-feed.ok { color: var(--green); }
+  .q-feed.bad { color: var(--red); }
+
+  /* 就绪横幅 + 金色光晕 */
+  .ready-banner { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%) scale(0.9); z-index: 15; margin: 0; padding: 12px 26px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; color: #06210f; background: linear-gradient(90deg, #4fe0a0, #7ef0ff); box-shadow: 0 0 34px rgba(63, 206, 143, 0.55); opacity: 0; pointer-events: none; transition: all 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .ready-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #gold { position: fixed; inset: 0; pointer-events: none; z-index: 12; opacity: 0; transition: opacity 1.8s ease; background: radial-gradient(circle at 50% 55%, rgba(255, 214, 130, 0.22), rgba(255, 190, 90, 0.1) 45%, rgba(255, 180, 80, 0.05) 70%, transparent 85%); }
+  #gold.on { opacity: 1; }
+
+  /* 发射倒计时大字 */
+  #countOverlay { position: fixed; left: 50%; top: 36%; transform: translate(-50%, -50%); z-index: 40; font-family: var(--mono); font-size: 84px; font-weight: 700; letter-spacing: 0.08em; color: var(--cy); text-shadow: 0 0 34px rgba(62, 230, 255, 0.75), 0 0 90px rgba(62, 230, 255, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  #countOverlay.show { opacity: 1; }
+  #countOverlay.pop { animation: cpop 0.9s ease; }
+  @keyframes cpop { 0% { transform: translate(-50%, -50%) scale(1.4); } 100% { transform: translate(-50%, -50%) scale(1); } }
+
+  .hint { position: fixed; left: 22px; bottom: 16px; z-index: 10; font-family: var(--mono); font-size: 11px; color: var(--tx-dim); letter-spacing: 0.06em; padding: 7px 12px; border: 1px solid rgba(62, 230, 255, 0.16); border-radius: 999px; background: rgba(8, 14, 30, 0.5); backdrop-filter: blur(8px); }
+  .hint b { color: var(--cy); font-weight: 400; }
+
+  @media (max-width: 760px) {
+    .panel { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; transform: none; max-block-size: 56vh; overflow-y: auto; }
+    .hint { left: 12px; bottom: auto; top: 12px; }
+    .ready-banner { bottom: auto; top: 56px; font-size: 13px; padding: 10px 18px; }
+    #countOverlay { font-size: 46px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .srow.fault .sdot, .srow.fault .rbtn, .toast, .quiz-card { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<aside class="panel" aria-label="任务控制面板">
+  <div class="p-head">
+    <h1>🚀 曙光号 · 火星救援任务</h1>
+    <div class="sub">SLG-417 // MISSION CONTROL</div>
+  </div>
+
+  <button class="launch" id="launchBtn">🚀 点火发射</button>
+  <button class="abtn" id="autoBtn">🤖 Agent 自动操作 · 开启中</button>
+
+  <section class="p-sec" aria-label="飞行高度">
+    <div class="p-cap"><span>ALT 飞行高度</span><b id="altPct">0%</b></div>
+    <div class="alt-track"><div class="alt-fill" id="altFill"></div></div>
+    <div class="val"><span id="altNum">0.0</span><small>km / 目标 80 km</small></div>
+  </section>
+
+  <section class="p-sec" aria-label="氧气储量">
+    <div class="p-cap"><span>O₂ 氧气储量</span><b id="o2pct">21%</b></div>
+    <div class="o2cells" id="o2cells"></div>
+    <div class="val"><span id="o2num">3</span><small>/14 格 · 答对 +1 · 答错 -1</small></div>
+  </section>
+
+  <section class="p-sec" aria-label="系统状态">
+    <div class="p-cap"><span>SYS 系统状态</span><b id="sysCount">0/3</b></div>
+    <div class="sys">
+      <div class="srow" id="row-太阳能板">
+        <i class="sdot"></i><span class="sname">☀️ 太阳能板</span><span class="sst">待修</span>
+        <button class="rbtn" data-sys="太阳能板" disabled>修复</button>
+      </div>
+      <div class="srow" id="row-氧气循环器">
+        <i class="sdot"></i><span class="sname">💨 氧气循环器</span><span class="sst">待修</span>
+        <button class="rbtn" data-sys="氧气循环器" disabled>修复</button>
+      </div>
+      <div class="srow" id="row-通信天线">
+        <i class="sdot"></i><span class="sname">📡 通信天线</span><span class="sst">待修</span>
+        <button class="rbtn" data-sys="通信天线" disabled>修复</button>
+      </div>
+    </div>
+  </section>
+</aside>
+
+<div id="toasts"></div>
+
+<div class="quiz-mask" id="quiz" role="dialog" aria-modal="true">
+  <div class="quiz-card">
+    <div class="q-cap">🛰️ 抢修问答 · <span id="qSys"></span></div>
+    <p class="q-text" id="qText"></p>
+    <button class="qopt" data-opt="A"></button>
+    <button class="qopt" data-opt="B"></button>
+    <p class="q-feed" id="qFeed"></p>
+  </div>
+</div>
+
+<p class="ready-banner" id="readyBanner">🎉 任务成功 · 曙光号抵达 80 km 目标轨道！</p>
+<div class="hint">🖱️ <b>拖拽</b> 旋转 · <b>滚轮</b> 缩放 · <b>双击火箭</b> 开关自动旋转</div>
+<div id="gold"></div>
+<div id="countOverlay"></div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 基础场景 ================= */
+  const container = document.getElementById('scene');
+  const scene = new THREE.Scene();
+  const SKY_LOW = new THREE.Color(0x0e2238);   // 低空：夜航蓝
+  const SKY_HIGH = new THREE.Color(0x04060e);  // 高空：太空黑
+  scene.fog = new THREE.FogExp2(SKY_LOW.getHex(), 0.011);
+
+  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 1200);
+  camera.position.set(10.5, 6.5, 15);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setClearColor(SKY_LOW);
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 1.1;
+  controls.minDistance = 7;
+  controls.maxDistance = 60;
+  controls.maxPolarAngle = Math.PI * 0.68;
+  controls.target.set(0, 4.2, 0);
+  renderer.domElement.addEventListener('dblclick', () => { controls.autoRotate = !controls.autoRotate; });
+
+  /* ================= 灯光 ================= */
+  scene.add(new THREE.AmbientLight(0x8899bb, 0.45));
+  const key = new THREE.DirectionalLight(0xffffff, 0.85);
+  key.position.set(8, 14, 6);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x3ee6ff, 0.5);
+  rim.position.set(-9, 6, -8);
+  scene.add(rim);
+  const coreLight = new THREE.PointLight(0x3ee6ff, 0.55, 40);
+  coreLight.position.set(0, 5, 0);
+  scene.add(coreLight);
+  const flameLight = new THREE.PointLight(0xff8a3d, 0, 18);
+  scene.add(flameLight);
+
+  /* ================= 星空粒子 ================= */
+  function makeStars(count, rMin, rMax, size, color, opacity) {
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = rMin + Math.random() * (rMax - rMin);
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+      pos[i * 3 + 1] = r * Math.cos(ph);
+      pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return new THREE.Points(g, new THREE.PointsMaterial({
+      color, size, sizeAttenuation: true, transparent: true, opacity, depthWrite: false
+    }));
+  }
+  const stars1 = makeStars(1400, 60, 320, 0.65, 0x9db8ff, 0.55);
+  const stars2 = makeStars(500, 50, 260, 1.1, 0xffe9c9, 0.32);
+  scene.add(stars1, stars2);
+
+  /* ================= 发射平台 ================= */
+  const platform = new THREE.Group();
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(6.2, 7, 0.5, 72),
+    new THREE.MeshStandardMaterial({ color: 0x121828, metalness: 0.75, roughness: 0.35 })
+  );
+  pad.position.y = -0.25;
+  platform.add(pad);
+  const padRingMat = new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x3ee6ff, emissiveIntensity: 0.55, metalness: 0.4, roughness: 0.4 });
+  const padRing = new THREE.Mesh(new THREE.TorusGeometry(6.25, 0.09, 12, 96), padRingMat);
+  padRing.rotation.x = Math.PI / 2;
+  padRing.position.y = 0.02;
+  platform.add(padRing);
+  [2.2, 3.8, 5.2].forEach((r, i) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.03, 8, 72),
+      new THREE.MeshBasicMaterial({ color: 0x3ee6ff, transparent: true, opacity: 0.22 - i * 0.05 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.02;
+    platform.add(ring);
+  });
+  function glowTexture(inner, outer) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  }
+  const padGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(9.5, 48),
+    new THREE.MeshBasicMaterial({
+      map: glowTexture('rgba(62,230,255,0.30)', 'rgba(62,230,255,0)'),
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })
+  );
+  padGlow.rotation.x = -Math.PI / 2;
+  padGlow.position.y = 0.03;
+  platform.add(padGlow);
+  scene.add(platform);
+
+  /* ================= 曙光号火箭 ================= */
+  const rocket = new THREE.Group();
+
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xdfe7f2, metalness: 0.85, roughness: 0.28 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a3149, metalness: 0.8, roughness: 0.4 });
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 6, 48), hullMat);
+  body.position.y = 4.1;
+  rocket.add(body);
+
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xff7a45, emissive: 0xff7a45, emissiveIntensity: 0, metalness: 0.5, roughness: 0.45 });
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 0.35, 48), stripeMat);
+  stripe.position.y = 6.15;
+  rocket.add(stripe);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.3, 48), hullMat);
+  nose.position.y = 8.25;
+  rocket.add(nose);
+
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x0a1a2a, emissive: 0xffa64d, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.2 });
+  const winMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 24), winMat);
+  winMesh.position.set(0, 6.9, 1.02);
+  rocket.add(winMesh);
+
+  // 尾翼 ×4 + 机翼发光条（太阳能板）
+  const finStripMat = new THREE.MeshStandardMaterial({ color: 0x123a3a, emissive: 0x3ee6ff, emissiveIntensity: 0.12, metalness: 0.5, roughness: 0.4 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.1, 1.25), darkMat);
+    fin.position.set(Math.cos(a) * 1.35, 1.75, Math.sin(a) * 1.35);
+    fin.rotation.y = -a;
+    rocket.add(fin);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.7, 0.22), finStripMat);
+    strip.position.set(Math.cos(a) * 1.87, 1.85, Math.sin(a) * 1.87);
+    strip.rotation.y = -a;
+    rocket.add(strip);
+  }
+
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 1.0, 32), darkMat);
+  nozzle.position.y = 0.6;
+  rocket.add(nozzle);
+
+  // 发动机尾焰（发射后可见）
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.9, 24), flameMat);
+  flame.rotation.x = Math.PI;
+  flame.position.y = -0.45;
+  flame.visible = false;
+  rocket.add(flame);
+  const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xffe28a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.2, 20), flameInnerMat);
+  flameInner.rotation.x = Math.PI;
+  flameInner.position.y = -0.25;
+  flameInner.visible = false;
+  rocket.add(flameInner);
+
+  // 主体光环 ×2（氧气循环器）
+  const haloMatA = new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x9fdcff, emissiveIntensity: 0.12, metalness: 0.4, roughness: 0.4 });
+  const haloMatB = haloMatA.clone();
+  [3.4, 4.8].forEach((y, i) => {
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.055, 10, 72), i === 0 ? haloMatA : haloMatB);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = y;
+    rocket.add(halo);
+  });
+
+  // 通信天线 + 发光球 + 星芒
+  const antPole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 8), darkMat);
+  antPole.position.set(0.62, 9.15, 0);
+  antPole.rotation.z = -0.5;
+  rocket.add(antPole);
+  const antBallMat = new THREE.MeshStandardMaterial({ color: 0x331a0a, emissive: 0xffc53d, emissiveIntensity: 0.12, metalness: 0.3, roughness: 0.5 });
+  const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), antBallMat);
+  antBall.position.set(0.88, 9.62, 0);
+  rocket.add(antBall);
+  const antStarMat = new THREE.SpriteMaterial({
+    map: glowTexture('rgba(255,236,170,0.95)', 'rgba(255,200,80,0)'),
+    transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const antStar = new THREE.Sprite(antStarMat);
+  antStar.scale.set(1.6, 1.6, 1);
+  antStar.position.copy(antBall.position);
+  rocket.add(antStar);
+
+  // 箭体编号
+  (function () {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 64, 256);
+    ctx.fillStyle = 'rgba(20,30,50,0.9)';
+    ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'center';
+    ctx.save();
+    ctx.translate(32, 128); ctx.rotate(Math.PI / 2);
+    ctx.fillText('SLG-417', 0, 10);
+    ctx.restore();
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 2.5),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true })
+    );
+    label.position.set(0, 4.1, 1.158);
+    rocket.add(label);
+  })();
+
+  scene.add(rocket);
+
+  /* ================= 烟雾粒子（待命蒸汽 / 点火爆发 / 上升尾迹） ================= */
+  const smokeTex = glowTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)');
+  const SMOKE_N = 170;
+  const smokePool = [];
+  for (let i = 0; i < SMOKE_N; i++) {
+    const sm = new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false });
+    const sp = new THREE.Sprite(sm);
+    sp.visible = false;
+    scene.add(sp);
+    smokePool.push({ s: sp, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, grow: 2, o0: 0.4, sz: 1 });
+  }
+  let smokeIdx = 0;
+  function puff(x, y, z, o) {
+    const p = smokePool[smokeIdx++ % SMOKE_N];
+    p.s.visible = true;
+    p.s.position.set(x, y, z);
+    p.life = 0;
+    p.maxLife = o.life || 2;
+    p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0;
+    p.grow = o.grow === undefined ? 2 : o.grow;
+    p.o0 = o.opacity === undefined ? 0.4 : o.opacity;
+    p.sz = o.size || 1;
+    p.s.scale.set(p.sz, p.sz, 1);
+    p.s.material.color.set(o.color === undefined ? 0xc3ced8 : o.color);
+    p.s.material.opacity = p.o0;
+  }
+  function updateSmoke(dt) {
+    for (const p of smokePool) {
+      if (!p.s.visible) continue;
+      p.life += dt;
+      const k = p.life / p.maxLife;
+      if (k >= 1) { p.s.visible = false; p.s.material.opacity = 0; continue; }
+      p.s.position.x += p.vx * dt;
+      p.s.position.y += p.vy * dt;
+      p.s.position.z += p.vz * dt;
+      const sc = p.sz * (1 + k * p.grow);
+      p.s.scale.set(sc, sc, 1);
+      p.s.material.opacity = p.o0 * Math.pow(1 - k, 1.35);
+    }
+  }
+
+  /* ================= 发动机轰鸣（WebAudio 合成，无需音频文件） ================= */
+  let audioCtx = null, rumbleGain = null;
+  function initAudio() {
+    if (audioCtx) { if (audioCtx.resume) audioCtx.resume(); return; }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      const len = audioCtx.sampleRate * 2;
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 150;
+      rumbleGain = audioCtx.createGain();
+      rumbleGain.gain.value = 0;
+      src.connect(lp); lp.connect(rumbleGain); rumbleGain.connect(audioCtx.destination);
+      src.start();
+    } catch (e) { audioCtx = null; rumbleGain = null; }
+  }
+  function setRumble(v) { if (rumbleGain) rumbleGain.gain.value = Math.min(1, Math.max(0, v)) * 0.22; }
+  addEventListener('pointerdown', initAudio, { once: true });
+
+  /* ================= 游戏状态 ================= */
+  const MAXO2 = 14, O2_INIT = 3, TARGET_KM = 80, PULSE_MS = 2000;
+  const ONLINE = { strips: 1.2, rings: 1.4, ant: 1.8 };
+  let phase = 'pre';           // pre | ascent | win
+  let altitude = 0, rate = 1.15; // km/s
+  let oxygen = O2_INIT;
+  let prevRocketY = 0;
+  const DEMO = /[?&]demo/.test(location.search); // 演示模式：故障更快、爬升更快
+  const BASERATE = DEMO ? 8 : 1.15;   // 巡航爬升速率 km/s
+  const COUNT_S = DEMO ? 2.5 : 6;     // 倒计时秒数
+  const IGNITE_MS = 1400;             // 点火后建压保持时间（ms），随后离台
+  let igniteT0 = 0;
+  let shake = 0, ventAcc = 0, trailAcc = 0;
+
+  const SYSTEMS = {
+    '太阳能板':   { kind: 'strips', mats: [finStripMat],        state: 'idle' }, // idle | fault | ok
+    '氧气循环器': { kind: 'rings',  mats: [haloMatA, haloMatB], state: 'idle' },
+    '通信天线':   { kind: 'ant',    mats: [antBallMat],         state: 'idle' },
+  };
+  const pulses = []; // { sys, t0 }
+
+  /* ================= Agent 自动驾驶 ================= */
+  const auto = { on: true, timers: [] };
+  function autoLater(fn, ms) {
+    if (!auto.on) return;
+    auto.timers.push(setTimeout(() => { if (auto.on) fn(); }, ms));
+  }
+  function autoStop() {
+    auto.timers.forEach(clearTimeout);
+    auto.timers = [];
+  }
+
+  const $ = id => document.getElementById(id);
+
+  /* ================= 题库（JSON 兼容，勿加尾逗号） ================= */
+  const QBANK = [
+    {"q": "火星表面看起来主要是什么颜色？", "a": "红色", "b": "蓝色", "answer": "A"},
+    {"q": "火星一共有几颗天然卫星？", "a": "2 颗", "b": "4 颗", "answer": "A"},
+    {"q": "火星大气的主要成分是？", "a": "氧气", "b": "二氧化碳", "answer": "B"},
+    {"q": "火星的一天（一个火星日）大约有多长？", "a": "约 24.6 小时", "b": "约 48 小时", "answer": "A"},
+    {"q": "火星上的奥林帕斯山约是珠穆朗玛峰高度的几倍？", "a": "约 2 倍多", "b": "约 10 倍", "answer": "A"},
+    {"q": "火星表面的重力约为地球的多少？", "a": "约 38%", "b": "约 90%", "answer": "A"},
+    {"q": "火箭升空主要依靠什么原理？", "a": "反作用力（牛顿第三定律）", "b": "空气浮力", "answer": "A"},
+    {"q": "中国“天问一号”是我国第几次火星探测任务？", "a": "第一次", "b": "第三次", "answer": "A"},
+    {"q": "“祝融号”火星车的能源主要来自？", "a": "太阳能", "b": "核动力", "answer": "A"},
+    {"q": "地球与火星之间的无线电通信单程延迟大约是？", "a": "不到 1 秒", "b": "几分钟到二十多分钟", "answer": "B"},
+    {"q": "国际空间站运行在哪个轨道上？", "a": "地球近地轨道", "b": "月球轨道", "answer": "A"},
+    {"q": "人类第一个成功着陆火星的探测器是？", "a": "海盗 1 号", "b": "阿波罗 11 号", "answer": "A"}
+  ];
+
+  /* ================= 面板渲染 ================= */
+  const cellsBox = $('o2cells');
+  for (let i = 0; i < MAXO2; i++) cellsBox.appendChild(document.createElement('i'));
+
+  function renderO2() {
+    [...cellsBox.children].forEach((c, i) => c.classList.toggle('on', i < oxygen));
+    cellsBox.classList.toggle('low', oxygen <= 1);
+    $('o2num').textContent = oxygen;
+    $('o2pct').textContent = Math.round(oxygen / MAXO2 * 100) + '%';
+  }
+  renderO2();
+
+  function renderAlt() {
+    $('altNum').textContent = altitude.toFixed(1);
+    $('altFill').style.width = Math.min(100, altitude / TARGET_KM * 100) + '%';
+    $('altPct').textContent = Math.min(100, Math.round(altitude / TARGET_KM * 100)) + '%';
+  }
+
+  function renderSysCount() {
+    const n = Object.values(SYSTEMS).filter(s => s.state === 'ok').length;
+    $('sysCount').textContent = n + '/3';
+  }
+
+  /* ================= Toast ================= */
+  function toast(html, cls, ms) {
+    const box = $('toasts');
+    while (box.children.length >= 3) box.firstChild.remove();
+    const t = document.createElement('div');
+    t.className = 'toast ' + (cls || 'warn');
+    t.innerHTML = html;
+    box.appendChild(t);
+    setTimeout(() => {
+      t.classList.add('out');
+      setTimeout(() => t.remove(), 400);
+    }, ms || 3600);
+  }
+
+  /* ================= 故障 ================= */
+  function triggerFault(name) {
+    if (phase !== 'ascent') return;
+    const S = SYSTEMS[name];
+    if (!S || S.state !== 'idle') return;
+    S.state = 'fault';
+    const row = $('row-' + name);
+    row.classList.add('fault');
+    row.querySelector('.sst').textContent = '故障';
+    row.querySelector('.rbtn').disabled = false;
+    toast(`⚠️ ${name} 发生故障！点击“修复”答题抢修`, 'warn');
+    if (auto.on) autoRepair(name);
+  }
+
+  /* Agent 自动抢修：弹窗被占用时排队等待，直到成功弹出问答 */
+  function autoRepair(name) {
+    if (!auto.on) return;
+    autoLater(() => {
+      const S = SYSTEMS[name];
+      if (!S || S.state !== 'fault') return;
+      if (quizOpen) { autoRepair(name); return; }
+      openQuiz(name);
+    }, 1300 + Math.random() * 900);
+  }
+
+  function scheduleFaults() {
+    const order = Object.keys(SYSTEMS).sort(() => Math.random() - 0.5);
+    const times = DEMO
+      ? [1500, 3500, 5500]
+      : [6000 + Math.random() * 8000, 18000 + Math.random() * 10000, 32000 + Math.random() * 12000];
+    order.forEach((name, i) => setTimeout(() => triggerFault(name), times[i]));
+  }
+
+  /* ================= 问答弹窗 ================= */
+  let quizOpen = false, answered = false, currentQ = null, currentSys = null, lastQ = null;
+  const optBtns = document.querySelectorAll('.qopt');
+
+  function openQuiz(sysName) {
+    const S = SYSTEMS[sysName];
+    if (quizOpen || !S || S.state !== 'fault') return;
+    quizOpen = true; answered = false; currentSys = sysName;
+    let q;
+    do { q = QBANK[Math.floor(Math.random() * QBANK.length)]; } while (q === lastQ && QBANK.length > 1);
+    lastQ = q; currentQ = q;
+    $('qSys').textContent = `修复 ${sysName}（答对 +1 氧气，答错 -1）`;
+    $('qText').textContent = q.q;
+    optBtns.forEach(b => {
+      b.textContent = `${b.dataset.opt}. ${q[b.dataset.opt === 'A' ? 'a' : 'b']}`;
+      b.classList.remove('right', 'wrong');
+      b.disabled = false;
+    });
+    $('qFeed').textContent = auto.on ? '🤖 Agent 思考中…' : '';
+    $('qFeed').className = 'q-feed';
+    $('quiz').classList.add('show');
+    if (auto.on) autoLater(() => {
+      const pick = Math.random() < 0.85 ? currentQ.answer : (currentQ.answer === 'A' ? 'B' : 'A');
+      answer(pick);
+    }, 900 + Math.random() * 900);
+  }
+
+  function answer(opt) {
+    if (!quizOpen || answered) return;
+    answered = true;
+    const sysName = currentSys;
+    const ok = opt === currentQ.answer;
+    optBtns.forEach(b => {
+      b.disabled = true;
+      if (b.dataset.opt === currentQ.answer) b.classList.add('right');
+      else if (b.dataset.opt === opt) b.classList.add('wrong');
+    });
+    const feed = $('qFeed');
+    if (ok) {
+      feed.textContent = '✅ 回答正确 · 修复成功，氧气 +1';
+      feed.className = 'q-feed ok';
+      applyRepair(sysName);
+    } else {
+      feed.textContent = '❌ 回答错误 · 氧气 -1，关闭后可重新答题';
+      feed.className = 'q-feed bad';
+      oxygen = Math.max(0, oxygen - 1);
+      renderO2();
+    }
+    setTimeout(() => {
+      $('quiz').classList.remove('show');
+      quizOpen = false;
+      if (!ok && auto.on) autoRepair(sysName);
+    }, 1300);
+  }
+  optBtns.forEach(b => b.addEventListener('click', () => answer(b.dataset.opt)));
+
+  /* ================= 修复 / 胜利 ================= */
+  function applyRepair(name) {
+    const S = SYSTEMS[name];
+    if (!S || S.state !== 'fault') return;
+    S.state = 'ok';
+    const row = $('row-' + name);
+    row.classList.remove('fault');
+    row.classList.add('fixed');
+    row.querySelector('.sst').textContent = '已修复 ✓';
+    row.querySelector('.rbtn').disabled = true;
+    oxygen = Math.min(MAXO2, oxygen + 1);
+    renderO2();
+    renderSysCount();
+    pulses.push({ sys: name, t0: performance.now() });
+    checkWin();
+  }
+
+  function checkWin() {
+    if (phase !== 'ascent') return;
+    if (altitude >= TARGET_KM && Object.values(SYSTEMS).every(s => s.state === 'ok')) win();
+  }
+
+  function win() {
+    phase = 'win';
+    $('readyBanner').classList.add('show');
+    $('gold').classList.add('on');
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 3.6;             // 自动旋转加速庆祝
+    rate = 3.4;                                 // 火箭自动加速
+    flame.scale.set(1.5, 1.8, 1.5);
+    flameInner.scale.set(1.4, 1.6, 1.4);
+    stripeMat.emissiveIntensity = 0.9;
+    winMat.emissiveIntensity = 1.7;
+    coreLight.color.set(0xffd98a);
+    coreLight.intensity = 1.35;
+    padRingMat.emissiveIntensity = 1.2;
+    toast('🏆 三个系统全部修复，抵达目标轨道！', 'ok', 5000);
+    if (auto.on) autoLater(() => {
+      resetGame();
+      toast('🤖 Agent 准备再来一局', 'ok');
+      autoLater(doLaunch, 2600);
+    }, 6000);
+  }
+
+  /* ================= 重置（再来一局） ================= */
+  function resetGame() {
+    phase = 'pre';
+    altitude = 0; rate = DEMO ? 8 : 1.15;
+    oxygen = O2_INIT;
+    prevRocketY = 0;
+    rocket.position.y = 0;
+    camera.position.set(10.5, 6.5, 15);
+    controls.target.set(0, 4.2, 0);
+    controls.autoRotateSpeed = 1.1;
+    flame.visible = false;
+    flameInner.visible = false;
+    flame.scale.set(1, 1, 1);
+    flameInner.scale.set(1, 1, 1);
+    flameLight.intensity = 0;
+    stripeMat.emissiveIntensity = 0;
+    winMat.emissiveIntensity = 0.7;
+    coreLight.color.set(0x3ee6ff);
+    coreLight.intensity = 0.55;
+    padRingMat.emissiveIntensity = 0.55;
+    pulses.length = 0;
+    Object.keys(SYSTEMS).forEach(n => {
+      SYSTEMS[n].state = 'idle';
+      const row = $('row-' + n);
+      row.classList.remove('fault', 'fixed');
+      row.querySelector('.sst').textContent = '待修';
+      row.querySelector('.rbtn').disabled = true;
+    });
+    $('readyBanner').classList.remove('show');
+    $('gold').classList.remove('on');
+    $('quiz').classList.remove('show');
+    quizOpen = false;
+    rocket.rotation.z = 0;
+    smokePool.forEach(p => { p.s.visible = false; p.s.material.opacity = 0; });
+    $('countOverlay').classList.remove('show');
+    shake = 0; ventAcc = 0; trailAcc = 0;
+    setRumble(0);
+    renderer.setClearColor(SKY_LOW);
+    scene.fog.color.copy(SKY_LOW);
+    scene.fog.density = 0.011;
+    stars1.material.opacity = 0.55;
+    stars2.material.opacity = 0.32;
+    const btn = $('launchBtn');
+    btn.disabled = false;
+    btn.textContent = '🚀 点火发射';
+    renderO2();
+    renderAlt();
+    renderSysCount();
+  }
+
+  /* ================= 发射：倒计时 → 点火建压 → 离台升空 ================= */
+  function doLaunch() {
+    if (phase !== 'pre') return;
+    phase = 'count';
+    const btn = $('launchBtn');
+    btn.disabled = true;
+    btn.textContent = '🚀 倒计时…';
+    $('countOverlay').classList.add('show');
+    toast('🚀 发射程序启动，进入倒计时', 'ok');
+    // 定时器驱动倒计时跳秒（真实运行与演示快进时序一致）
+    for (let n = Math.ceil(COUNT_S); n >= 1; n--) {
+      setTimeout(() => {
+        if (phase !== 'count') return;
+        const ov = $('countOverlay');
+        ov.textContent = 'T-' + n;
+        ov.classList.remove('pop');
+        void ov.offsetWidth;
+        ov.classList.add('pop');
+      }, Math.max(0, COUNT_S - n) * 1000);
+    }
+    setTimeout(() => { if (phase === 'count') ignite(); }, COUNT_S * 1000);
+  }
+
+  function ignite() {
+    if (phase !== 'count') return;
+    phase = 'ignite';
+    igniteT0 = performance.now();
+    $('countOverlay').textContent = '点火！';
+    flame.visible = true;
+    flameInner.visible = true;
+    flameLight.intensity = 3;
+    flameLight.position.set(0, 0.2, 0);
+    // 台面烟雾向四周爆发（夹杂少量火光色）
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 2.5 + Math.random() * 5.5;
+      puff(Math.cos(a) * 1.6, 0.12, Math.sin(a) * 1.6, {
+        vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 0.4 + Math.random() * 1.4,
+        life: 2.2 + Math.random() * 1.6, size: 1.2 + Math.random() * 1.5, grow: 2.5,
+        opacity: 0.5, color: Math.random() < 0.22 ? 0xffc9a0 : 0xc3ced8 });
+    }
+    toast('🔥 点火！发动机全功率运转', 'ok', 2600);
+    setTimeout(() => { if (phase === 'ignite') liftoff(); }, IGNITE_MS);
+  }
+
+  function liftoff() {
+    phase = 'ascent';
+    if (DEMO) rate = 8;
+    $('countOverlay').classList.remove('show');
+    $('launchBtn').textContent = '🚀 上升中 · 目标 80 km';
+    toast('🚀 曙光号升空！', 'ok');
+    scheduleFaults();
+  }
+  $('launchBtn').addEventListener('click', doLaunch);
+
+  document.querySelectorAll('.rbtn').forEach(btn => {
+    btn.addEventListener('click', () => openQuiz(btn.dataset.sys));
+  });
+
+  /* ================= 自动驾驶开关与启动 ================= */
+  $('autoBtn').addEventListener('click', () => {
+    auto.on = !auto.on;
+    const b = $('autoBtn');
+    b.textContent = auto.on ? '🤖 Agent 自动操作 · 开启中' : '🤖 Agent 自动操作 · 已关闭';
+    b.classList.toggle('off', !auto.on);
+    if (!auto.on) { autoStop(); return; }
+    toast('🤖 Agent 接管操作', 'ok');
+    if (phase === 'pre') autoLater(doLaunch, 1200);
+    else {
+      const f = Object.keys(SYSTEMS).find(n => SYSTEMS[n].state === 'fault');
+      if (f) autoRepair(f);
+    }
+  });
+
+  // 页面加载后 Agent 自动接管：点火 → 答题抢修 → 通关 → 再来一局
+  autoLater(() => {
+    toast('🤖 Agent 接管，自动开始任务', 'ok');
+    doLaunch();
+  }, 1600);
+
+  /* ================= 动画循环 ================= */
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    const now = performance.now();
+
+    /* 发射台蒸汽排放（待命与倒计时阶段） */
+    ventAcc += dt;
+    if ((phase === 'pre' || phase === 'count') && ventAcc > 0.28) {
+      ventAcc = 0;
+      const side = Math.random() < 0.5 ? 1 : -1;
+      puff(side * 1.35, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 0.8, {
+        vx: side * (0.9 + Math.random() * 0.9), vy: 0.35, vz: (Math.random() - 0.5) * 0.5,
+        life: 1.3 + Math.random() * 0.9, size: 0.45 + Math.random() * 0.4, grow: 2.6,
+        opacity: 0.28, color: 0xdfe9f2 });
+    }
+
+    /* 爬升（低速离台，逐渐加速） */
+    if (phase === 'ascent' || phase === 'win') {
+      if (phase === 'ascent') rate = BASERATE * (0.35 + 0.65 * Math.min(1, altitude / 50));
+      altitude += rate * dt;
+      const ry = Math.min(5, altitude * 0.07);
+      const dy = ry - prevRocketY;
+      if (dy !== 0) {
+        rocket.position.y = ry;
+        camera.position.y += dy;
+        controls.target.y += dy;
+        prevRocketY = ry;
+      }
+      renderAlt();
+      if (altitude >= TARGET_KM) checkWin();
+      /* 程序转弯：轻微倾斜 */
+      rocket.rotation.z = -0.12 * Math.min(1, altitude / 30);
+      /* 高度越高，天空越黑、星星越亮 */
+      const ak = Math.min(1, altitude / 45);
+      const sky = SKY_LOW.clone().lerp(SKY_HIGH, ak);
+      renderer.setClearColor(sky);
+      scene.fog.color.copy(sky);
+      scene.fog.density = 0.011 * (1 - ak * 0.55);
+      stars1.material.opacity = 0.55 + 0.45 * ak;
+      stars2.material.opacity = 0.32 + 0.33 * ak;
+      /* 上升尾迹烟（低空明显，随高度变淡） */
+      trailAcc += dt;
+      if (altitude < 14 && trailAcc > 0.05) {
+        trailAcc = 0;
+        const ck = Math.min(1, altitude / 14);
+        const tc = new THREE.Color(0xffc9a0).lerp(new THREE.Color(0x9aa7b4), ck);
+        puff((Math.random() - 0.5) * 0.6, rocket.position.y - 0.9, (Math.random() - 0.5) * 0.6, {
+          vx: (Math.random() - 0.5) * 1.4, vy: -1.6 - Math.random() * 1.6, vz: (Math.random() - 0.5) * 1.4,
+          life: 1.7 + Math.random() * 1.2, size: 0.8 + Math.random() * 0.7, grow: 3.4,
+          opacity: 0.4, color: tc.getHex() });
+      }
+    }
+
+    /* 尾焰（点火 ramp → 摇曳 → 高空羽流膨胀） */
+    if (phase === 'ignite' || phase === 'ascent' || phase === 'win') {
+      const ramp = phase === 'ignite' ? Math.min(1, (now - igniteT0) / 850) : 1;
+      const fl = 1 + Math.sin(now * 0.03) * 0.12 + Math.random() * 0.06;
+      const plume = 1 + Math.min(1, altitude / 80) * 0.9;
+      flame.scale.set(plume * ramp, (phase === 'win' ? 1.8 : 1) * fl * plume * ramp, plume * ramp);
+      flameInner.scale.set(plume * 0.85 * ramp, (phase === 'win' ? 1.6 : 1) * (1 + Math.sin(now * 0.037 + 1) * 0.15) * plume * ramp, plume * 0.85 * ramp);
+      flameLight.intensity = ((phase === 'win' ? 3.2 : 2.2) + Math.sin(now * 0.02) * 0.5) * ramp;
+      flameLight.position.set(rocket.position.x, rocket.position.y + 0.2, rocket.position.z);
+    }
+
+    /* 发动机震感（点火最猛，随高度衰减） */
+    if (phase === 'ignite') shake = 1;
+    else if (phase === 'ascent') shake = 0.45 * Math.max(0, 1 - altitude / 40) + (altitude < 25 ? 0.06 : 0);
+    else shake = 0;
+    setRumble(shake);
+
+    /* 脉冲灯效（修复成功时播放一次） */
+    let bump = 0;
+    const pulsing = new Set();
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i];
+      const k = (now - p.t0) / PULSE_MS;
+      if (k >= 1) { pulses.splice(i, 1); continue; }
+      pulsing.add(p.sys);
+      const S = SYSTEMS[p.sys];
+      if (S.kind === 'strips') {
+        const v = ONLINE.strips + 1.6 * Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k * 0.35);
+        S.mats.forEach(m => { m.emissiveIntensity = v; });
+        bump = Math.max(bump, v);
+      } else if (S.kind === 'rings') {
+        S.mats.forEach((m, j) => {
+          m.emissiveIntensity = 0.3 + 2.4 * Math.max(0, Math.sin(k * Math.PI * 4 + j * Math.PI));
+        });
+        bump = Math.max(bump, 2.4);
+      } else {
+        const v = 0.4 + 5.0 * Math.pow(Math.abs(Math.sin(k * Math.PI * 2)), 1.5) * (1 - k * 0.25);
+        S.mats.forEach(m => { m.emissiveIntensity = v; });
+        antStarMat.opacity = Math.min(1, v / 5.5);
+        bump = Math.max(bump, v);
+      }
+    }
+
+    /* 稳态亮度：发射前暗淡；在轨健康常亮；故障变暗闪烁 */
+    Object.keys(SYSTEMS).forEach(name => {
+      if (pulsing.has(name)) return;
+      const S = SYSTEMS[name];
+      let v;
+      if (phase === 'pre') v = 0.12;
+      else if (S.state === 'fault') v = 0.04 + 0.4 * Math.abs(Math.sin(now * 0.008));
+      else v = ONLINE[S.kind];
+      S.mats.forEach(m => { m.emissiveIntensity = v; });
+      if (S.kind === 'ant') antStarMat.opacity = (phase !== 'pre' && S.state === 'ok') ? 0.35 : 0;
+    });
+
+    if (phase !== 'win') {
+      coreLight.intensity = 0.55 + bump * 0.2;
+      padRingMat.emissiveIntensity = 0.55 + Math.sin(now * 0.002) * 0.2;
+    } else {
+      padRingMat.emissiveIntensity = 1.2 + Math.sin(now * 0.004) * 0.35;
+    }
+    padGlow.material.opacity = 0.8 + Math.sin(now * 0.0016) * 0.2;
+
+    stars1.rotation.y += dt * 0.004;
+    stars2.rotation.y -= dt * 0.0025;
+
+    controls.update();
+    /* 相机震感（update 后叠加旋转抖动，下一帧自动复位） */
+    if (shake > 0.003) {
+      camera.rotation.x += (Math.random() - 0.5) * 0.02 * shake;
+      camera.rotation.y += (Math.random() - 0.5) * 0.02 * shake;
+      camera.rotation.z += (Math.random() - 0.5) * 0.014 * shake;
+    }
+    updateSmoke(dt);
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
