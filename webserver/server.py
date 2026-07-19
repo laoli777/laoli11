@@ -92,7 +92,7 @@ def stats_json(account: PlayerAccount) -> dict:
     }
 
 
-def script_summary_json(script) -> dict:
+def script_summary_json(script, bgm: bool = False) -> dict:
     """剧本公开信息（绝不含 truth / characters 私密内容）。"""
     m = script.meta
     return {
@@ -103,7 +103,13 @@ def script_summary_json(script) -> dict:
         "difficulty": m.difficulty,
         "tags": m.tags,
         "description": m.description,
+        "bgm": bgm,
     }
+
+
+def story_has_bgm(script_path) -> bool:
+    """该剧本目录下是否有 bgm.mp3。"""
+    return (Path(script_path).parent / "bgm.mp3").is_file()
 
 
 def _public_character(char) -> dict:
@@ -177,6 +183,7 @@ def build_state(room: Room, viewer: PlayerAccount) -> dict:
         raise RoomError("你不在这个房间里")
 
     started = engine is not None
+    has_bgm = story_has_bgm(room.script_path)
     state: dict = {
         "code": room.code,
         "status": room.status,
@@ -184,7 +191,9 @@ def build_state(room: Room, viewer: PlayerAccount) -> dict:
         "assignment_mode": room.assignment_mode,
         "mode_name": MODE_NAMES[room.assignment_mode],
         "host_id": room.host_id,
-        "script": script_summary_json(script),
+        "script": script_summary_json(script, bgm=has_bgm),
+        "script_id": script.meta.id,
+        "bgm": has_bgm,
         "search_rounds": script.rules.search_rounds,
         "searches_per_round": script.rules.searches_per_round,
         "phase": engine.state.phase.value if started else "waiting",
@@ -489,6 +498,14 @@ def _make_handler(app: WebApp):
             if path == "/api/auth" and method == "POST":
                 self._api_auth()
                 return
+            if path.startswith("/api/stories/"):
+                # BGM 路由免认证（登录页也可试听）；id 只允许字母数字连字符
+                m = re.fullmatch(r"/api/stories/([a-z0-9]+(?:-[a-z0-9]+)*)/bgm", path)
+                if m and method == "GET":
+                    self._api_bgm(m.group(1))
+                else:
+                    self._error(404, "接口不存在")
+                return
             account = self._auth()
 
             if path == "/api/me" and method == "GET":
@@ -501,8 +518,8 @@ def _make_handler(app: WebApp):
                 return
             if path == "/api/scripts" and method == "GET":
                 self._send_json({
-                    "scripts": [script_summary_json(s)
-                                for _, _, s in app.scan_scripts()]
+                    "scripts": [script_summary_json(s, bgm=story_has_bgm(p))
+                                for _, p, s in app.scan_scripts()]
                 })
                 return
             if path == "/api/rooms" and method == "POST":
@@ -544,6 +561,32 @@ def _make_handler(app: WebApp):
                 "registered": registered,
                 "stats": stats_json(account),
             })
+
+        def _api_bgm(self, script_id: str) -> None:
+            """GET /api/stories/{script_id}/bgm —— 流式返回 bgm.mp3。"""
+            for sid, path, _ in app.scan_scripts():
+                if sid == script_id:
+                    bgm_path = path.parent / "bgm.mp3"
+                    if bgm_path.is_file():
+                        self._stream_file(bgm_path, "audio/mpeg")
+                        return
+                    break
+            raise ApiError(404, "该剧本没有 BGM 音频")
+
+        def _stream_file(self, target: Path, ctype: str) -> None:
+            size = target.stat().st_size
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            with open(target, "rb") as f:
+                while True:
+                    chunk = f.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
 
         def _api_create_room(self, account: PlayerAccount) -> None:
             body = self._read_body()

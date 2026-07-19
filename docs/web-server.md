@@ -52,6 +52,9 @@ python -m webserver --host 0.0.0.0 --port 8000
 | POST | `/api/rooms/{code}/vote` | {suspect, method, motive} 投票（仅 VOTE 阶段，suspect 支持 id 或姓名） |
 | GET | `/api/rooms/{code}/reveal` | 复盘（真相/得分/排行榜）；首次调用自动结算战绩 |
 | POST | `/api/rooms/{code}/restart` | 房主在 finished 后重开房间 |
+| GET | `/api/stories/{id}/bgm` | 剧本 BGM（`stories/{id}/bgm.mp3`，`audio/mpeg` 流式返回；**免认证**，登录页也可试听；无 BGM 返回 404） |
+
+`GET /api/scripts` 的每个剧本摘要带 `"bgm": true/false`，房间 state 带 `script_id` 与 `bgm` 字段，前端据此决定是否显示音乐开关。BGM 播放遵循浏览器自动播放策略：必须由用户手势（点击 🎵 按钮）触发，不做自动播放；播放偏好按剧本记忆在浏览器 localStorage。
 
 ## 隐私设计
 

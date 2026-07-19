@@ -129,6 +129,48 @@ class TestScripts(WebServerTestBase):
         self.assertNotIn("乌头碱", text)  # truth.method 的内容不得泄露
 
 
+class TestBgm(WebServerTestBase):
+    """剧本 BGM 音频路由（免认证）。"""
+
+    def test_bgm_ok(self):
+        status, ctype, body = self.request(
+            "GET", "/api/stories/wusuo-shanzhuang/bgm", raw=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "audio/mpeg")
+        src = (ROOT / "stories" / "wusuo-shanzhuang" / "bgm.mp3").read_bytes()
+        self.assertEqual(len(body), len(src))  # 字节数与源文件一致
+        self.assertGreater(len(body), 0)
+        self.assertEqual(body, src)
+
+    def test_bgm_all_four_stories(self):
+        for sid in ("wusuo-shanzhuang", "qingyunmen-duanjian",
+                    "wuye-zhibojian", "xinyue-lieche"):
+            status, ctype, _ = self.request(
+                "GET", f"/api/stories/{sid}/bgm", raw=True)
+            self.assertEqual(status, 200, sid)
+            self.assertEqual(ctype, "audio/mpeg", sid)
+
+    def test_bgm_unknown_script_404(self):
+        status, data = self.request("GET", "/api/stories/bu-cunzai/bgm")
+        self.assertEqual(status, 404)
+        self.assertIn("error", data)
+
+    def test_bgm_path_traversal_blocked(self):
+        status, _ = self.request("GET", "/api/stories/..%2F..%2Fengine/bgm")
+        self.assertIn(status, (400, 404))
+        status, _ = self.request("GET", "/api/stories/../bgm")
+        self.assertIn(status, (400, 404))
+
+    def test_scripts_include_bgm_flag(self):
+        token, _ = self.auth(self.unique_nick("听音乐"))
+        status, data = self.request("GET", "/api/scripts", token=token)
+        self.assertEqual(status, 200)
+        by_id = {s["id"]: s for s in data["scripts"]}
+        self.assertTrue(by_id["wusuo-shanzhuang"]["bgm"])
+        for s in data["scripts"]:
+            self.assertIn("bgm", s)
+
+
 class TestRoomFlow(WebServerTestBase):
     """5 名测试玩家完整打一局《雾锁山庄》。"""
 
@@ -180,6 +222,9 @@ class TestRoomFlow(WebServerTestBase):
         st = self.state(self.host)
         self.assertEqual(st["phase"], "waiting")
         self.assertEqual(len(st["seats"]), 5)
+        # state 带剧本 id 与 BGM 标记（前端据此决定放哪首）
+        self.assertEqual(st["script_id"], "wusuo-shanzhuang")
+        self.assertTrue(st["bgm"])
         # 非房主开局 → 403
         status, data = self.request("POST", f"/api/rooms/{self.code}/start",
                                     token=self.players[1]["token"])

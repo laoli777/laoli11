@@ -53,6 +53,92 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+/* ---------------- 剧本 BGM ---------------- */
+
+const bgm = { audio: null, scriptId: null, wanted: false, started: false };
+
+function bgmPrefKey(id) { return "jubensha_bgm_" + id; }
+
+function ensureAudio() {
+  if (!bgm.audio) {
+    bgm.audio = new Audio();
+    bgm.audio.loop = true;
+    bgm.audio.volume = 0.4;
+  }
+  if (bgm.audio.dataset.sid !== bgm.scriptId) {
+    bgm.audio.src = `/api/stories/${bgm.scriptId}/bgm`;
+    bgm.audio.dataset.sid = bgm.scriptId;
+  }
+}
+
+async function playBgm() {
+  ensureAudio();
+  try {
+    await bgm.audio.play();
+    bgm.started = true;
+  } catch (e) { /* 浏览器拒绝（无手势）时静默等待下一次点击 */ }
+  updateBgmBtn();
+}
+
+function pauseBgm() {
+  if (bgm.audio) bgm.audio.pause();
+  bgm.started = false;
+  updateBgmBtn();
+}
+
+function stopBgm() {
+  if (bgm.audio) bgm.audio.pause();
+  bgm.started = false;
+  bgm.scriptId = null;
+}
+
+function updateBgmBtn() {
+  const btn = $("btn-bgm");
+  if (!btn) return;
+  btn.textContent = bgm.started ? "🎵" : "🔇";
+  btn.classList.toggle("bgm-on", bgm.started);
+  btn.title = bgm.started ? "暂停音乐" : "播放音乐";
+}
+
+function armBgmGesture() {
+  // 恢复"开"偏好时，等待首个用户手势再播放（符合浏览器自动播放策略）
+  const start = () => {
+    if (bgm.wanted && !bgm.started) playBgm();
+    document.removeEventListener("pointerdown", start);
+  };
+  document.addEventListener("pointerdown", start);
+}
+
+function setupBgm(st) {
+  const btn = $("btn-bgm");
+  if (!st.bgm || !st.script_id) {
+    btn.classList.add("hidden");
+    if (bgm.scriptId) stopBgm();
+    return;
+  }
+  if (bgm.scriptId !== st.script_id) {
+    stopBgm();
+    bgm.scriptId = st.script_id;
+  }
+  bgm.wanted = localStorage.getItem(bgmPrefKey(st.script_id)) === "on";
+  btn.classList.remove("hidden");
+  updateBgmBtn();
+  if (bgm.wanted && !bgm.started) armBgmGesture();
+}
+
+async function toggleBgm() {
+  if (!bgm.scriptId) return;
+  if (bgm.started) {
+    pauseBgm();
+    bgm.wanted = false;
+  } else {
+    bgm.wanted = true;
+    await playBgm();
+  }
+  localStorage.setItem(bgmPrefKey(bgm.scriptId), bgm.wanted ? "on" : "off");
+  updateBgmBtn();
+}
+
 /* ---------------- 登录 ---------------- */
 
 async function doLogin() {
@@ -86,6 +172,8 @@ function renderStats(stats, el) {
 
 async function enterLobby() {
   S.code = null; S.roomState = null; S.lastStateStr = ""; S.revealCache = null; S.voted = false;
+  stopBgm();
+  $("btn-bgm").classList.add("hidden");
   $("whoami").textContent = S.me ? S.me.nickname : "";
   $("whoami").classList.remove("hidden");
   show("view-lobby");
@@ -95,7 +183,7 @@ async function enterLobby() {
     renderStats(me.stats, $("stats-body"));
     const { scripts } = await api("GET", "/api/scripts");
     $("create-script").innerHTML = scripts.map((s) =>
-      `<option value="${esc(s.id)}">《${esc(s.title)}》 ${s.players.min}–${s.players.max}人 · ${esc(s.difficulty)}</option>`).join("");
+      `<option value="${esc(s.id)}">《${esc(s.title)}》 ${s.players.min}–${s.players.max}人 · ${esc(s.difficulty)}${s.bgm ? " 🎵" : ""}</option>`).join("");
     const { rooms } = await api("GET", "/api/rooms");
     $("open-rooms").innerHTML = rooms.length
       ? rooms.map((r) =>
@@ -163,6 +251,7 @@ setInterval(() => { if (S.code) pollNow(); }, 2000);
 
 function renderRoom(st) {
   show("view-room");
+  setupBgm(st);
   $("room-code").textContent = st.code;
   $("room-meta").textContent =
     `《${st.script.title}》 · ${st.mode_name} · ${st.seats.length}/${st.script.players.max} 人（至少 ${st.script.players.min} 人开局）`;
@@ -251,6 +340,7 @@ function switchTab(name) {
 
 function renderGame(st) {
   show("view-game");
+  setupBgm(st);
   $("phase-text").textContent = st.phase_text;
   const sub = [];
   if (st.phase === "search") sub.push(`剩余行动点 ${st.me.searches_left}`);
@@ -449,6 +539,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-advance").onclick = advancePhase;
   $("btn-restart").onclick = restartRoom;
   $("btn-back-lobby").onclick = enterLobby;
+  $("btn-bgm").onclick = toggleBgm;
   document.querySelectorAll(".tab").forEach((t) =>
     t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
