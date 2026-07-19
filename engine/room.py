@@ -52,6 +52,7 @@ class Room:
     created_at: str = ""
     script: Script | None = field(default=None, repr=False)
     engine: MurderMysteryEngine | None = field(default=None, repr=False)
+    chat: list[dict] = field(default_factory=list, repr=False)  # 房间聊天记录
 
     def seat_of(self, player_id: str) -> RoomSeat | None:
         for s in self.seats:
@@ -337,3 +338,39 @@ class RoomManager:
         lines.append("战绩已写入玩家档案。")
         room.status = "finished"
         return "\n".join(lines)
+
+    # ------------------------------------------------------------------
+    # 聊天 / 重开（Web 联机用）
+    # ------------------------------------------------------------------
+
+    def post_chat(self, code: str, player_id: str, message: str) -> dict:
+        """在房间内发言，返回聊天条目 {nickname, message, time}。"""
+        room = self.get_room(code)
+        seat = self._require_seat(room, player_id)
+        message = str(message).strip()
+        if not message:
+            raise RoomError("消息不能为空")
+        if len(message) > 500:
+            raise RoomError("消息太长（最多 500 字）")
+        entry = {
+            "nickname": seat.nickname,
+            "message": message,
+            "time": datetime.now().strftime("%H:%M"),
+        }
+        room.chat.append(entry)
+        return entry
+
+    def reset_room(self, code: str, player_id: str) -> Room:
+        """房主在 finished 后重开房间：回到 waiting 重新组织。"""
+        room = self.get_room(code)
+        if room.host_id != player_id:
+            raise RoomError("只有房主可以重开房间")
+        if room.status != "finished":
+            raise RoomError("本房间还没有结束，不能重开")
+        room.status = "waiting"
+        room.engine = None
+        room.chat.clear()
+        for seat in room.seats:
+            seat.ready = False
+            seat.character_id = None
+        return room

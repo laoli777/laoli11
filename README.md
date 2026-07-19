@@ -10,6 +10,7 @@ jubensha 把一场剧本杀拆成三件事：剧本即数据（一个 JSON 文�
 - **引擎驱动阶段流转**——`LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS) × N → VOTE → REVEAL → END` 状态机、搜证行动点、轮次门控、投票计分全部由引擎裁决，任何人（包括 AI）都无法绕过规则。
 - **Hermes 技能包让 AI 当主持人**——`skills/jubensha-dm` 是一个标准 Hermes Skill，复制到 `~/.hermes/skills/` 即可让 Hermes Agent 扮演主持人和 NPC。
 - **玩家系统与房间大厅**——注册账户、战绩持久化（投凶正确率/综合正确率/最佳得分）、6 位房间码建房、三种角色分配模式（随机/自选/房主指派），本机热座（`python -m engine.lobby`）或 Hermes 联机都能用。
+- **Web 房间服务器**——`python -m webserver` 一键启动，同一 Wi-Fi 下手机浏览器即开即玩：移动优先暗色界面、按玩家裁剪的隐私视图、房主兼任 DM 推进阶段、复盘自动结算战绩。
 - **单人和多人联机都支持**——本地 CLI 支持人类轮流操作与 `--demo` 全自动演示；联机时由 Hermes 网关向各玩家私聊分发私密剧本。
 - **社区可投稿剧本**——剧本与引擎解耦，照着格式规范写一个 JSON 就能投稿你的剧本。
 
@@ -30,6 +31,9 @@ python -m engine.cli stories/wusuo-shanzhuang/script.json --players 5
 # 大厅模式：注册账户、创建/加入房间、热座多人开局、自动结算战绩
 python -m engine.lobby
 
+# Web 联机模式：手机浏览器访问打印出的局域网地址
+python -m webserver --host 0.0.0.0 --port 8000
+
 # 运行测试
 python -m unittest discover -s tests -v
 ```
@@ -45,7 +49,8 @@ jubensha/
 │   ├── script-format.md        # 剧本 JSON 格式规范（写给剧本作者）
 │   ├── writing-guide.md        # 剧本创作指南
 │   ├── hermes-integration.md   # 如何把 skill 装进 Hermes Agent
-│   └── player-system.md        # 玩家系统：账户/战绩/房间大厅
+│   ├── player-system.md        # 玩家系统：账户/战绩/房间大厅
+│   └── web-server.md           # Web 房间服务器：启动/API/隐私设计
 ├── schema/
 │   └── script.schema.json      # JSON Schema (draft 2020-12)
 ├── engine/                     # 游戏引擎（纯标准库 Python 3.11+）
@@ -58,6 +63,16 @@ jubensha/
 │   ├── players.py              # 玩家账户与战绩持久化（data/players.json）
 │   ├── room.py                 # 房间大厅（房间码/入座/分配/开局/结算）
 │   └── lobby.py                # 大厅 CLI（本机热座）：python -m engine.lobby
+├── webserver/                  # Web 房间服务器（纯标准库 http.server）
+│   ├── __init__.py             # 导出 create_server / WebServer
+│   ├── __main__.py             # python -m webserver --host 0.0.0.0 --port 8000
+│   ├── server.py               # ThreadingHTTPServer + 路由 + JSON API
+│   ├── sessions.py             # token 会话管理（data/sessions.json）
+│   └── static/                 # 单页应用（移动优先暗色界面）
+│       ├── index.html
+│       ├── app.js
+│       └── style.css
+├── package.json                # npm run dev → python -m webserver
 ├── skills/
 │   └── jubensha-dm/
 │       └── SKILL.md            # Hermes Agent 主持人技能
@@ -67,7 +82,8 @@ jubensha/
 │       └── README.md
 └── tests/
     ├── test_engine.py          # 引擎与剧本测试（标准库 unittest）
-    └── test_player_system.py   # 玩家系统测试
+    ├── test_player_system.py   # 玩家系统测试
+    └── test_webserver.py       # Web 服务器测试（http.client）
 ```
 
 ## 剧本格式简介
@@ -87,6 +103,10 @@ cp -r skills/jubensha-dm ~/.hermes/skills/
 ## 玩家系统
 
 注册账户、战绩（投凶正确率、综合正确率、单局最佳）持久化到 `data/players.json`；房间大厅支持 6 位房间码、三种角色分配模式与赛后自动结算。详见 [docs/player-system.md](docs/player-system.md)。
+
+## Web 联机
+
+`python -m webserver` 启动后，同一 Wi-Fi 下的手机浏览器打开控制台打印的局域网地址即可游玩，无需安装任何东西。API 与隐私设计详见 [docs/web-server.md](docs/web-server.md)。
 
 ## 路线图
 

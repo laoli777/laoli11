@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>jubensha · 剧本杀</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <h1 class="brand">jubensha<span class="brand-sub">剧本杀</span></h1>
+    <div id="whoami" class="whoami hidden"></div>
+  </header>
+
+  <!-- 登录页 -->
+  <section id="view-login" class="view">
+    <div class="card hero">
+      <h2 class="serif">夜幕将至，真相待启</h2>
+      <p class="dim">输入昵称即可进入大厅（新昵称自动注册）</p>
+      <input id="login-nickname" maxlength="20" placeholder="你的昵称" autocomplete="off">
+      <button id="btn-login" class="btn btn-primary btn-block">进入大厅</button>
+      <p id="login-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- 大厅 -->
+  <section id="view-lobby" class="view hidden">
+    <div class="card" id="stats-card">
+      <h3 class="serif">我的战绩</h3>
+      <div id="stats-body" class="stats-grid"></div>
+    </div>
+
+    <div class="card">
+      <h3 class="serif">创建房间</h3>
+      <label class="label">选择剧本</label>
+      <select id="create-script"></select>
+      <label class="label">角色分配模式</label>
+      <select id="create-mode">
+        <option value="random">随机分配</option>
+        <option value="choice">玩家自选</option>
+        <option value="host">房主指派</option>
+      </select>
+      <button id="btn-create" class="btn btn-primary btn-block">创建房间</button>
+    </div>
+
+    <div class="card">
+      <h3 class="serif">加入房间</h3>
+      <div class="row">
+        <input id="join-code" maxlength="6" placeholder="6 位房间码" autocomplete="off">
+        <button id="btn-join" class="btn btn-primary">加入</button>
+      </div>
+      <h4 class="dim-title">开放中的房间</h4>
+      <div id="open-rooms"></div>
+    </div>
+  </section>
+
+  <!-- 房间（等待阶段） -->
+  <section id="view-room" class="view hidden">
+    <div class="card center">
+      <div class="dim">把房间码告诉伙伴</div>
+      <div id="room-code" class="room-code serif"></div>
+      <div id="room-meta" class="dim"></div>
+    </div>
+    <div class="card">
+      <h3 class="serif">座位</h3>
+      <div id="seat-list"></div>
+    </div>
+    <div class="card" id="character-card">
+      <h3 class="serif">选择角色</h3>
+      <div id="character-list"></div>
+    </div>
+    <div class="btn-stack">
+      <button id="btn-ready" class="btn btn-primary btn-block">准备</button>
+      <button id="btn-start" class="btn btn-accent btn-block hidden">开始游戏（全员需已准备）</button>
+      <button id="btn-leave" class="btn btn-ghost btn-block">离开房间</button>
+    </div>
+  </section>
+
+  <!-- 游戏页 -->
+  <section id="view-game" class="view hidden">
+    <div class="phasebar card">
+      <div>
+        <div id="phase-text" class="phase-text serif"></div>
+        <div id="phase-sub" class="dim"></div>
+      </div>
+      <button id="btn-advance" class="btn btn-accent hidden">推进阶段 ▶</button>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="script">我的剧本</button>
+      <button class="tab" data-tab="search">搜证</button>
+      <button class="tab" data-tab="clues">线索板</button>
+      <button class="tab" data-tab="chat">讨论</button>
+      <button class="tab hidden" data-tab="vote" id="tab-vote">投票</button>
+    </nav>
+
+    <div id="tab-script" class="tabpane">
+      <div class="card">
+        <div id="my-character"></div>
+        <p class="warn">⚠ 以下内容仅你可见，请勿截图外传</p>
+        <div id="my-private"></div>
+      </div>
+    </div>
+
+    <div id="tab-search" class="tabpane hidden">
+      <div class="card">
+        <div id="search-status" class="dim"></div>
+        <div id="location-grid" class="grid"></div>
+        <div id="search-result" class="search-result hidden"></div>
+      </div>
+    </div>
+
+    <div id="tab-clues" class="tabpane hidden">
+      <div class="card">
+        <h3 class="serif">全场已发现线索</h3>
+        <div id="found-list"></div>
+      </div>
+      <div class="card">
+        <h3 class="serif">公开时间线</h3>
+        <div id="timeline-list"></div>
+      </div>
+    </div>
+
+    <div id="tab-chat" class="tabpane hidden">
+      <div class="card">
+        <div id="chat-list" class="chat-list"></div>
+        <div class="row chat-input-row">
+          <input id="chat-input" maxlength="500" placeholder="发言…（所有人可见）" autocomplete="off">
+          <button id="btn-chat" class="btn btn-primary">发送</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-vote" class="tabpane hidden">
+      <div class="card">
+        <h3 class="serif">投出你的一票</h3>
+        <div id="vote-progress" class="dim"></div>
+        <label class="label">你认为的凶手</label>
+        <select id="vote-suspect"></select>
+        <label class="label">作案手法</label>
+        <textarea id="vote-method" rows="2" placeholder="例如：在安神药酒中下毒…"></textarea>
+        <label class="label">作案动机</label>
+        <textarea id="vote-motive" rows="2" placeholder="例如：为亲人复仇…"></textarea>
+        <button id="btn-vote" class="btn btn-accent btn-block">提交投票（保密，复盘公布）</button>
+        <div id="vote-done" class="hidden center dim">你已完成投票，等待其他玩家…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 复盘页 -->
+  <section id="view-reveal" class="view hidden">
+    <div class="card">
+      <h3 class="serif">真相</h3>
+      <div id="reveal-truth"></div>
+    </div>
+    <div class="card">
+      <h3 class="serif">投票与得分</h3>
+      <div id="reveal-results"></div>
+    </div>
+    <div class="card">
+      <h3 class="serif">关键证据链</h3>
+      <div id="reveal-evidence"></div>
+    </div>
+    <div class="card">
+      <h3 class="serif">我的战绩</h3>
+      <div id="reveal-stats" class="stats-grid"></div>
+    </div>
+    <div class="btn-stack">
+      <button id="btn-restart" class="btn btn-accent btn-block hidden">再来一局（重开房间）</button>
+      <button id="btn-back-lobby" class="btn btn-ghost btn-block">返回大厅</button>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

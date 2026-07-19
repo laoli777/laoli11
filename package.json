@@ -1,0 +1,7 @@
+{
+  "name": "jubensha",
+  "private": true,
+  "scripts": {
+    "dev": "python -m webserver"
+  }
+}
