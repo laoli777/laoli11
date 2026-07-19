@@ -65,6 +65,7 @@ metadata:
 - 私密剧本、搜证所得线索、投票，一律走**私聊**；背景、公开时间线、阶段公告、讨论主持在**群聊**。
 - 绝对不在群聊泄露任何私密信息；发消息前自查一遍收件人与内容级别。
 - 掉线玩家的 NPC 化由你接管；重连后从其 GameState 恢复（引擎状态为准）。
+- **房间与战绩交给玩家系统**：用 `engine/room.py` 的 `RoomManager` 建房、入座、分配角色、开局（`create_room`/`join_room`/`set_ready`/`choose_character`/`start_game`），用 `engine/players.py` 的 `PlayerStore` 注册账户、识别老玩家，REVEAL 后 `finish_game(code, store)` 自动把每人得分写入战绩并返回排行榜。远程玩家的 `player_id` 即网关身份，私密内容按 `player_id` 定向私聊。
 
 ## 铁律
 

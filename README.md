@@ -9,6 +9,7 @@ jubensha 把一场剧本杀拆成三件事：剧本即数据（一个 JSON 文�
 - **剧本即 JSON**——剧本只是一个 `script.json` 数据文件，附带 JSON Schema 与手写校验器，报错信息全中文、指哪打哪，写作门槛极低。
 - **引擎驱动阶段流转**——`LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS) × N → VOTE → REVEAL → END` 状态机、搜证行动点、轮次门控、投票计分全部由引擎裁决，任何人（包括 AI）都无法绕过规则。
 - **Hermes 技能包让 AI 当主持人**——`skills/jubensha-dm` 是一个标准 Hermes Skill，复制到 `~/.hermes/skills/` 即可让 Hermes Agent 扮演主持人和 NPC。
+- **玩家系统与房间大厅**——注册账户、战绩持久化（投凶正确率/综合正确率/最佳得分）、6 位房间码建房、三种角色分配模式（随机/自选/房主指派），本机热座（`python -m engine.lobby`）或 Hermes 联机都能用。
 - **单人和多人联机都支持**——本地 CLI 支持人类轮流操作与 `--demo` 全自动演示；联机时由 Hermes 网关向各玩家私聊分发私密剧本。
 - **社区可投稿剧本**——剧本与引擎解耦，照着格式规范写一个 JSON 就能投稿你的剧本。
 
@@ -26,6 +27,9 @@ python -m engine.cli stories/wusuo-shanzhuang/script.json --players 5 --demo --s
 # 交互模式：人类玩家轮流在同一终端操作
 python -m engine.cli stories/wusuo-shanzhuang/script.json --players 5
 
+# 大厅模式：注册账户、创建/加入房间、热座多人开局、自动结算战绩
+python -m engine.lobby
+
 # 运行测试
 python -m unittest discover -s tests -v
 ```
@@ -36,18 +40,24 @@ python -m unittest discover -s tests -v
 jubensha/
 ├── README.md
 ├── LICENSE                     # MIT
+├── .gitignore                  # 忽略 data/ 与 __pycache__/
 ├── docs/
 │   ├── script-format.md        # 剧本 JSON 格式规范（写给剧本作者）
 │   ├── writing-guide.md        # 剧本创作指南
-│   └── hermes-integration.md   # 如何把 skill 装进 Hermes Agent
+│   ├── hermes-integration.md   # 如何把 skill 装进 Hermes Agent
+│   └── player-system.md        # 玩家系统：账户/战绩/房间大厅
 ├── schema/
 │   └── script.schema.json      # JSON Schema (draft 2020-12)
 ├── engine/                     # 游戏引擎（纯标准库 Python 3.11+）
-│   ├── __init__.py             # 导出 MurderMysteryEngine, load_script
+│   ├── __init__.py             # 导出 MurderMysteryEngine, load_script,
+│   │                           # PlayerStore, PlayerAccount, RoomManager, Room
 │   ├── models.py               # dataclass 数据模型
 │   ├── loader.py               # 加载 + 手写校验（不依赖 jsonschema 库）
 │   ├── engine.py               # 游戏引擎核心（状态机）
-│   └── cli.py                  # 命令行入口（交互 / --demo 演示）
+│   ├── cli.py                  # 命令行入口（交互 / --demo 演示）
+│   ├── players.py              # 玩家账户与战绩持久化（data/players.json）
+│   ├── room.py                 # 房间大厅（房间码/入座/分配/开局/结算）
+│   └── lobby.py                # 大厅 CLI（本机热座）：python -m engine.lobby
 ├── skills/
 │   └── jubensha-dm/
 │       └── SKILL.md            # Hermes Agent 主持人技能
@@ -56,7 +66,8 @@ jubensha/
 │       ├── script.json
 │       └── README.md
 └── tests/
-    └── test_engine.py          # 标准库 unittest
+    ├── test_engine.py          # 引擎与剧本测试（标准库 unittest）
+    └── test_player_system.py   # 玩家系统测试
 ```
 
 ## 剧本格式简介
@@ -72,6 +83,10 @@ cp -r skills/jubensha-dm ~/.hermes/skills/
 ```
 
 详见 [docs/hermes-integration.md](docs/hermes-integration.md)。
+
+## 玩家系统
+
+注册账户、战绩（投凶正确率、综合正确率、单局最佳）持久化到 `data/players.json`；房间大厅支持 6 位房间码、三种角色分配模式与赛后自动结算。详见 [docs/player-system.md](docs/player-system.md)。
 
 ## 路线图
 

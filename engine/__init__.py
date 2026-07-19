@@ -12,6 +12,15 @@ from typing import Optional, Sequence
 
 from .engine import GameError, MurderMysteryEngine
 from .loader import ScriptValidationError, load_script, validate_script
+from .players import (
+    NicknameTakenError,
+    PlayerAccount,
+    PlayerError,
+    PlayerNotFoundError,
+    PlayerStats,
+    PlayerStore,
+)
+from .room import ASSIGNMENT_MODES, Room, RoomError, RoomManager, RoomSeat
 from .models import (
     PHASE_NAMES,
     Character,
@@ -47,6 +56,17 @@ __all__ = [
     "create_game",
     "GameError",
     "ScriptValidationError",
+    "PlayerStore",
+    "PlayerAccount",
+    "PlayerStats",
+    "PlayerError",
+    "NicknameTakenError",
+    "PlayerNotFoundError",
+    "RoomManager",
+    "Room",
+    "RoomSeat",
+    "RoomError",
+    "ASSIGNMENT_MODES",
     "Phase",
     "PHASE_NAMES",
     "Script",
