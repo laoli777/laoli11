@@ -1,0 +1,95 @@
+# 🎭 jubensha
+
+**基于 Hermes Agent 的开源 AI 剧本杀引擎。**
+
+jubensha 把一场剧本杀拆成三件事：剧本即数据（一个 JSON 文件）、规则即引擎（纯标准库 Python 状态机）、主持人即 AI（一个装进 Hermes Agent 的 Skill）。你可以单机在终端里玩，也可以让 Hermes Agent 当主持人，带一群朋友联机玩。
+
+## 特性
+
+- **剧本即 JSON**——剧本只是一个 `script.json` 数据文件，附带 JSON Schema 与手写校验器，报错信息全中文、指哪打哪，写作门槛极低。
+- **引擎驱动阶段流转**——`LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS) × N → VOTE → REVEAL → END` 状态机、搜证行动点、轮次门控、投票计分全部由引擎裁决，任何人（包括 AI）都无法绕过规则。
+- **Hermes 技能包让 AI 当主持人**——`skills/jubensha-dm` 是一个标准 Hermes Skill，复制到 `~/.hermes/skills/` 即可让 Hermes Agent 扮演主持人和 NPC。
+- **单人和多人联机都支持**——本地 CLI 支持人类轮流操作与 `--demo` 全自动演示；联机时由 Hermes 网关向各玩家私聊分发私密剧本。
+- **社区可投稿剧本**——剧本与引擎解耦，照着格式规范写一个 JSON 就能投稿你的剧本。
+
+## 快速开始
+
+需要 Python 3.11+，无任何第三方依赖。
+
+```bash
+git clone <本仓库地址>
+cd jubensha
+
+# 自动演示模式：AI 占位玩家自动跑完一整局（seed 保证可复现）
+python -m engine.cli stories/wusuo-shanzhuang/script.json --players 5 --demo --seed 42
+
+# 交互模式：人类玩家轮流在同一终端操作
+python -m engine.cli stories/wusuo-shanzhuang/script.json --players 5
+
+# 运行测试
+python -m unittest discover -s tests -v
+```
+
+## 项目结构
+
+```
+jubensha/
+├── README.md
+├── LICENSE                     # MIT
+├── docs/
+│   ├── script-format.md        # 剧本 JSON 格式规范（写给剧本作者）
+│   ├── writing-guide.md        # 剧本创作指南
+│   └── hermes-integration.md   # 如何把 skill 装进 Hermes Agent
+├── schema/
+│   └── script.schema.json      # JSON Schema (draft 2020-12)
+├── engine/                     # 游戏引擎（纯标准库 Python 3.11+）
+│   ├── __init__.py             # 导出 MurderMysteryEngine, load_script
+│   ├── models.py               # dataclass 数据模型
+│   ├── loader.py               # 加载 + 手写校验（不依赖 jsonschema 库）
+│   ├── engine.py               # 游戏引擎核心（状态机）
+│   └── cli.py                  # 命令行入口（交互 / --demo 演示）
+├── skills/
+│   └── jubensha-dm/
+│       └── SKILL.md            # Hermes Agent 主持人技能
+├── stories/
+│   └── wusuo-shanzhuang/       # 示例剧本《雾锁山庄》（5 人本）
+│       ├── script.json
+│       └── README.md
+└── tests/
+    └── test_engine.py          # 标准库 unittest
+```
+
+## 剧本格式简介
+
+一个剧本就是一个 `script.json`：`meta`（元信息）、`victim`（死者）、`characters`（角色，含公开介绍与私密剧本）、`locations`（可搜证地点）、`clues`（线索，含出现轮次与是否关键证据）、`timeline`（时间线）、`rules`（搜证轮数等规则）、`truth`（真相，仅主持人可见）。
+
+完整字段说明见 [docs/script-format.md](docs/script-format.md)；机器可读的 Schema 见 [schema/script.schema.json](schema/script.schema.json)；想写自己的剧本，先读 [docs/writing-guide.md](docs/writing-guide.md)。
+
+## 把 AI 主持人装进 Hermes Agent
+
+```bash
+cp -r skills/jubensha-dm ~/.hermes/skills/
+```
+
+详见 [docs/hermes-integration.md](docs/hermes-integration.md)。
+
+## 路线图
+
+- [ ] Web UI（可视化搜证与讨论界面）
+- [ ] 更多剧本（欢迎投稿，见贡献指南）
+- [ ] 英文支持（引擎输出与文档 i18n）
+- [ ] 剧本热更新与主持人自定义规则
+
+## 贡献指南
+
+欢迎任何形式的贡献：
+
+- **投稿剧本**：在 `stories/` 下新建目录，放入符合规范的 `script.json` 与无剧透的 `README.md`，确保 `python -m unittest discover -s tests -v` 通过（测试会自动校验示例剧本）。
+- **改进引擎**：保持纯标准库依赖，新行为请配 unittest。
+- **改进文档**：文档以中文为主，代码标识符用英文，文件一律 UTF-8 编码。
+
+提交前请确认：测试全绿、`--demo` 模式能完整跑完一局。
+
+## License
+
+[MIT](LICENSE) © jubensha contributors
