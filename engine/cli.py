@@ -28,13 +28,17 @@ from .models import PHASE_NAMES, Phase, Script
 LINE = "=" * 64
 THIN = "-" * 64
 
-# demo 模式下“被表象迷惑”的占位玩家会投出的错误结论：
-# 正好指向剧本里的红鲱鱼角色，用于演示计分规则。
-NAIVE_VOTE = {
-    "suspect": "shen-yanzhou",
-    "method": "晚宴争执令死者情绪激动，诱发心脏病发作",
-    "motive": "不满遗嘱将大半遗产捐给基金会，为继承遗产偿还高利贷",
-}
+def naive_vote(script: Script) -> tuple[str, str, str]:
+    """demo 模式下“被表象迷惑”的占位玩家会投出的错误结论。
+
+    动态选取当前剧本中第一个非凶手角色（即红鲱鱼）作为嫌疑人，
+    用于演示计分规则；对任何剧本都成立，不再硬编码角色 id。
+    """
+    for c in script.characters:
+        if not c.is_murderer:
+            return (c.id, "无确证，仅凭当晚行迹与表面动机推测", "与死者素有积怨，疑为临时起意")
+    # 防御：理论上不会发生（剧本校验保证有非凶手角色）
+    raise GameError("剧本中没有可作为红鲱鱼的非凶手角色")
 
 
 def hr(title: str = "") -> None:
@@ -146,7 +150,7 @@ def run_demo(engine: MurderMysteryEngine, seed: int | None) -> None:
             # 找到至少 2 条关键证据的占位玩家，才能串起证据链推出真相
             vote = (script.truth.murderer, script.truth.method, script.truth.motive)
         else:
-            vote = (NAIVE_VOTE["suspect"], NAIVE_VOTE["method"], NAIVE_VOTE["motive"])
+            vote = naive_vote(script)
         msg = engine.submit_vote(p.name, *vote)
         print(f"  [{char.name}] {msg}")
 
