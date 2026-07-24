@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>第三天学生版｜三家店，一种接法</title>
+  <style>
+    :root{
+      --paper:#f8f5ed;--paper2:#fffdf8;--ink:#142039;--muted:#667188;
+      --blue:#2d63f3;--blue2:#1e49c7;--mint:#0b9d80;--coral:#e95f54;
+      --amber:#d58a15;--line:#d8dfeb;--deep:#101a30;--soft:#edf3ff;
+      --shadow:0 18px 48px rgba(31,58,111,.13)
+    }
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Inter,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(45,99,243,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(45,99,243,.05) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to bottom,#000,transparent 88%)}
+    button,input,textarea,select{font:inherit}button{cursor:pointer}
+    #app{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:76px 1fr 76px}
+    header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:22px;padding:0 32px;border-bottom:1px solid rgba(45,99,243,.17);background:rgba(255,253,248,.91);backdrop-filter:blur(12px)}
+    .day{font-size:16px;font-weight:950;letter-spacing:.15em;color:var(--blue);white-space:nowrap}
+    .head-title{min-width:0}.step-label{font-size:16px;color:var(--mint);font-weight:950;letter-spacing:.1em;margin-bottom:4px}.step-title{font-size:22px;font-weight:920;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .head-actions{display:flex;gap:8px}.ghost{border:1px solid var(--line);background:rgba(255,255,255,.78);color:var(--ink);border-radius:10px;padding:9px 12px;font-size:16px;font-weight:850}.ghost:hover{border-color:var(--blue);color:var(--blue)}
+    main{position:relative;min-height:0;overflow:hidden}.step{position:absolute;inset:0;display:none;overflow-y:auto;overflow-x:hidden;padding:24px 40px;scrollbar-color:var(--line) transparent}.step.active{display:block;animation:enter .22s ease-out}@keyframes enter{from{opacity:.15;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .canvas{width:min(1160px,100%);min-height:100%;margin:0 auto;padding-bottom:10px}
+    h1,h2,h3,p{margin:0}h1{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;font-size:43px;line-height:1.14;letter-spacing:-.035em;max-width:1040px}h2{font-size:29px;line-height:1.24}h3{font-size:21px;line-height:1.3}.kicker{font-size:16px;color:var(--blue);font-weight:950;letter-spacing:.12em;margin-bottom:10px}.intro{font-size:18px;line-height:1.48;color:var(--muted);margin-top:10px;max-width:1040px}
+    .action-strip{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;margin:14px 0;background:var(--line);border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 12px 28px rgba(45,99,243,.07)}.action-strip>div{background:rgba(255,255,255,.92);padding:12px 16px;font-size:17px;line-height:1.4;font-weight:760;min-width:0}.action-strip b{display:block;font-size:16px;color:var(--blue);letter-spacing:.06em;margin-bottom:4px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+    .prompt{position:relative;background:var(--deep);color:#f1f6ff;border-radius:17px;padding:19px 21px 18px;box-shadow:0 15px 34px rgba(16,26,48,.17);margin:14px 0}.prompt-title{color:#81e7d3;font-size:16px;font-weight:950;letter-spacing:.08em;margin-bottom:12px;padding-right:116px}.prompt pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:"SFMono-Regular",Consolas,"PingFang SC",monospace;font-size:17px;line-height:1.55}.copy-btn{position:absolute;right:13px;top:12px;border:1px solid rgba(129,231,211,.55);background:rgba(129,231,211,.11);color:#e2fff9;border-radius:9px;padding:8px 11px;font-size:16px;font-weight:900}
+    label.field{display:block;color:var(--blue);font-size:16px;font-weight:900;margin-bottom:14px}label.field>span{display:block;margin-bottom:7px}.field-note{display:block;color:var(--muted);font-size:16px;line-height:1.4;margin:-1px 0 7px;font-weight:730}
+    input[type=text],textarea,select{width:100%;border:2px solid #d8e0ef;background:#fff;color:var(--ink);border-radius:11px;padding:11px 13px;outline:none;transition:.15s;font-size:16px;line-height:1.4}input[type=text]:focus,textarea:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(45,99,243,.1)}textarea{resize:vertical;min-height:76px}.small{min-height:62px}
+    .check{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-left:5px solid var(--mint);background:rgba(11,157,128,.08);font-size:16px;line-height:1.42;font-weight:820}.check input{width:19px;height:19px;margin-top:1px;accent-color:var(--mint);flex:0 0 auto}
+    .evidence{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:14px}.evidence label{margin:0}.result-line{padding:15px 18px;background:rgba(45,99,243,.08);border-left:6px solid var(--blue);font-size:17px;line-height:1.42;font-weight:860;margin-top:14px}
+    .download{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 20px;border:2px solid var(--blue);border-radius:15px;background:rgba(255,255,255,.88);text-decoration:none;color:var(--ink);box-shadow:0 13px 30px rgba(45,99,243,.1);margin:13px 0}.download strong{display:block;font-size:20px}.download small{display:block;color:var(--muted);font-size:16px;margin-top:5px}.download b{color:#fff;background:var(--blue);padding:10px 14px;border-radius:10px;white-space:nowrap}
+    .arcade{display:grid;grid-template-columns:.78fr 1.22fr;gap:20px;align-items:stretch;margin-top:10px}.arcade-visual{min-height:230px;border-radius:20px;background:linear-gradient(145deg,#111b33,#243b76);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;box-shadow:var(--shadow)}.shops{font-size:57px;letter-spacing:.12em}.arcade-visual strong{font-size:25px;margin-top:14px}.arcade-visual span{font-size:16px;color:#b9c9ef;margin-top:7px}.arcade-panel{padding:18px 22px;background:rgba(255,255,255,.88);border-top:7px solid var(--coral);box-shadow:var(--shadow)}.arcade-panel h3{font-size:24px}.arcade-panel ol{margin:12px 0 0;padding-left:25px;font-size:17px;line-height:1.6;font-weight:760}.open-game{display:inline-flex;align-items:center;justify-content:center;margin-top:13px;border:0;border-radius:11px;background:linear-gradient(115deg,var(--blue),#1687d9);color:#fff;padding:12px 18px;font-size:17px;font-weight:920;text-decoration:none;box-shadow:0 10px 24px rgba(45,99,243,.2)}.reuse-note{margin-top:10px;padding:10px 14px;border-left:6px solid var(--amber);background:rgba(213,138,21,.1);font-size:16px;line-height:1.4;font-weight:840;color:#76500d}
+    .compare-row{display:grid;grid-template-columns:1fr 1fr;gap:15px}.compare-box{padding:18px 20px;background:rgba(255,255,255,.86);border-top:6px solid var(--coral)}.compare-box.after{border-color:var(--mint)}.compare-box h3{margin-bottom:13px}.numbers{display:grid;grid-template-columns:1fr 1fr;gap:10px}.numbers label{margin:0}.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.choice label{display:flex;gap:9px;align-items:center;padding:14px 16px;background:#fff;border:2px solid var(--line);border-radius:11px;font-size:16px;font-weight:850}.choice input{width:19px;height:19px;accent-color:var(--blue)}
+    .sort-list{display:grid;grid-template-columns:1.45fr .55fr;gap:7px;align-items:center;margin-top:15px}.sort-list>div{padding:10px 13px;background:rgba(255,255,255,.87);font-size:16px;line-height:1.35;font-weight:820}.sort-list select{padding:8px 9px;font-size:16px}.sort-hint{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.sort-hint span{padding:8px 11px;border-radius:9px;background:rgba(45,99,243,.08);color:var(--blue);font-size:16px;font-weight:900}
+    .proof-three{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:16px}.proof-card{padding:19px 18px;background:rgba(255,255,255,.88);border-top:7px solid var(--blue);box-shadow:var(--shadow)}.proof-card:nth-child(2){border-color:var(--coral)}.proof-card:nth-child(3){border-color:var(--mint)}.proof-card h3{font-size:26px;margin-bottom:7px}.proof-card>p{font-size:16px;line-height:1.45;color:var(--muted);font-weight:760;margin-bottom:13px}.proof-card label{margin-bottom:11px}.proof-card textarea{min-height:64px}
+    .homework-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}.homework-card{padding:16px 19px;background:rgba(255,255,255,.9);border-top:7px solid var(--blue);box-shadow:var(--shadow)}.homework-card.skill{border-color:var(--mint)}.homework-card h3{font-size:25px;margin-bottom:8px}.homework-card .grid2{gap:10px}.homework-card label.field{margin-bottom:9px}.homework-card textarea{min-height:58px}.homework-card .steps{min-height:82px}
+    .homework-rule{padding:14px 17px;background:rgba(233,95,84,.1);border-left:6px solid var(--coral);font-size:18px;line-height:1.45;font-weight:900;margin-top:13px}.homework-rule b{color:var(--coral)}
+    .migration{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}.migration label{min-height:205px;margin:0;padding:18px 17px;background:rgba(255,255,255,.87);border-top:7px solid var(--blue)}.migration label:nth-child(2){border-color:var(--coral)}.migration label:nth-child(3){border-color:var(--mint)}.migration textarea{margin-top:8px;min-height:105px}.final-preview{margin-top:14px;padding:17px 19px;background:var(--deep);color:#eef5ff;border-radius:14px;font-family:"SFMono-Regular",Consolas,"PingFang SC",monospace;font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.copy-final{border:0;background:var(--mint);color:#fff;border-radius:11px;padding:11px 17px;font-size:16px;font-weight:920;margin-top:12px}
+    footer{display:grid;grid-template-columns:165px 1fr 165px;align-items:center;gap:18px;padding:0 28px;border-top:1px solid rgba(45,99,243,.16);background:rgba(255,253,248,.94);backdrop-filter:blur(12px)}.navbtn{border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font-weight:900;padding:11px 15px}.navbtn.next{background:var(--blue);color:#fff;border-color:var(--blue)}.navbtn:disabled{opacity:.35;cursor:not-allowed}.progress-area{min-width:0}.progress-text{text-align:center;color:var(--muted);font-size:16px;font-weight:900;margin-bottom:7px}.dots{display:flex;justify-content:center;gap:11px}.dot{width:11px;height:11px;border:0;padding:0;border-radius:50%;background:#c9d3e7}.dot.done{background:#85a3f8}.dot.cur{background:var(--blue);box-shadow:0 0 0 5px rgba(45,99,243,.13)}
+    #toast{position:fixed;left:50%;bottom:91px;transform:translate(-50%,12px);opacity:0;pointer-events:none;background:var(--deep);color:#fff;padding:12px 18px;border-radius:11px;font-size:16px;font-weight:850;box-shadow:0 15px 35px rgba(16,26,48,.25);transition:.2s;z-index:50;max-width:min(680px,85vw);text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
+    @media(max-height:760px){#app{grid-template-rows:68px 1fr 66px}.step{padding-top:20px;padding-bottom:20px}h1{font-size:36px}.action-strip{margin:13px 0}.intro{font-size:16px}.prompt{margin:10px 0;padding-top:15px;padding-bottom:14px}.prompt pre{font-size:16px;line-height:1.43}.arcade-visual{min-height:220px}.migration label{min-height:180px}}
+    @media(max-width:900px){header{padding:0 16px;gap:9px}.day{display:none}.head-actions .ghost:first-child{display:none}.step{padding-left:17px;padding-right:17px}.action-strip,.grid2,.grid3,.evidence,.arcade,.compare-row,.numbers,.choice,.migration,.proof-three,.homework-grid{grid-template-columns:1fr}.arcade-visual{min-height:180px}.sort-list{grid-template-columns:1fr}.sort-list>div:nth-child(even){padding-top:0}.migration label{min-height:auto}footer{grid-template-columns:110px 1fr 110px;padding:0 10px}.dots{gap:6px}}
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="day">第三天 · 学生行动页</div>
+    <div class="head-title"><div id="stepLabel" class="step-label">第 1 步 / 共 8 步</div><div id="stepTitle" class="step-title">打开本课文件夹，先不读文件</div></div>
+    <div class="head-actions"><button id="reset" class="ghost" type="button">重置本机记录</button><button id="fullscreen" class="ghost" type="button">⛶ 全屏</button></div>
+  </header>
+
+  <main>
+    <section class="step active" data-title="打开本课文件夹，先不读文件">
+      <div class="canvas">
+        <div class="kicker">第 1 步 · 先建立同一个本地环境</div>
+        <h1>先在 Agent 中打开整个“Day03-学生版课件”文件夹</h1>
+        <p class="intro">采购单已经在这个本地文件夹里。第一次明确不让 Agent 读文件，看它能不能承认“没有依据”。</p>
+        <div class="action-strip"><div><b>现在做什么</b>解压课程包，用 Agent 打开整个文件夹</div><div><b>然后</b>复制下方问题，暂时禁止读文件</div><div><b>完成标准</b>保留它承认不知道或自己猜测的原话</div></div>
+        <div class="prompt"><div class="prompt-title">第一次：不读取本地文件</div><button class="copy-btn" data-copy="askPrompt" type="button">复制问题</button><pre id="askPrompt">这一次不读取任何本地文件。
+班级今天要采购什么？
+如果当前对话里没有可靠依据，请直接说“不知道”，不要猜。</pre></div>
+        <div class="grid2">
+          <label class="field"><span>它是否承认当前没有依据？</span><select id="guessHasPath" data-save><option value="">请选择</option><option>承认不知道</option><option>仍然给了猜测</option><option>没说清楚</option></select></label>
+          <label class="field"><span>抄下它的关键原话</span><textarea id="guessLine" data-save class="small" placeholder="例：我没有采购单，无法确定商品和数量。"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-title="让 Agent 真正读取采购单">
+      <div class="canvas">
+        <div class="kicker">第 2 步 · 留下路径和原文证据</div>
+        <h1>现在只改变一件事：允许 Agent 读文件</h1>
+        <p class="intro">不用下载、不用搬运。采购单已经在你刚才打开的本地课程文件夹中。</p>
+        <div class="action-strip"><div><b>现在做什么</b>在同一个 Agent 项目中发送第二条指令</div><div><b>固定路径</b>Day03-工具日街机 / 采购单.md</div><div><b>完成标准</b>路径 + 三项商品 + 数量都能核对</div></div>
+        <div class="result-line">采购单从课程开始就在本地：<code>Day03-工具日街机/采购单.md</code></div>
+        <div class="prompt"><div class="prompt-title">第二次：读取固定路径</div><button class="copy-btn" data-copy="readPrompt" type="button">复制提示词</button><pre id="readPrompt">请读取当前项目中的文件：
+Day03-工具日街机/采购单.md
+
+告诉我文件的完整路径，再逐项列出商品、数量和要求。
+每一项都引用文件中的真实内容。
+不要修改、移动或删除任何文件。</pre></div>
+        <div class="evidence">
+          <label class="field"><span>Agent 找到的文件路径</span><textarea id="purchasePath" data-save class="small" placeholder="粘贴真实路径"></textarea></label>
+          <label class="field"><span>读到的三项商品与数量</span><textarea id="purchaseItems" data-save class="small" placeholder="奶茶…｜记号笔…｜海报打印…"></textarea></label>
+          <label class="field"><span>哪条证据说明它真的读了？</span><textarea id="toolEvidence" data-save class="small" placeholder="路径、文件原文或准确要求"></textarea></label>
+        </div>
+        <label class="check"><input id="purchaseReadDone" data-save type="checkbox">我已核对：Agent 的回答与采购单一致，文件没有被修改。</label>
+      </div>
+    </section>
+
+    <section class="step" data-title="打开街机：三家店各说各话">
+      <div class="canvas">
+        <div class="kicker">第 3 步 · 第一轮</div>
+        <h1>同一句“我要买……”，三家店为什么都不让进？</h1>
+        <p class="intro">打开本地街机，选择“第一轮 · 三家店各说各话”。这个游戏页后面还要继续使用，请保持它打开，不要刷新。</p>
+        <div class="action-strip"><div><b>现在做什么</b>分别学会三家店自己的接法</div><div><b>操作时间</b>约 12 分钟</div><div><b>完成标准</b>三家都下单成功，并看到第一轮统计</div></div>
+        <div class="arcade">
+          <div class="arcade-visual"><div class="shops">🧋 ✏️ 🖨️</div><strong>三家店，各有各的规矩</strong><span>全部在本机离线完成</span></div>
+          <div class="arcade-panel"><h3>第一轮怎么做</h3><ol><li>进入每家店，先按你最直觉的方法尝试。</li><li>看清它为什么拒绝。</li><li>按这家自己的规则完成下单。</li><li>三家都完成后，停在统计问题页。</li></ol><button class="open-game" data-open-game type="button">打开三家店街机 ↗</button><div class="reuse-note">保持街机页打开。后面的第 4、5 步都回到刚才同一个游戏页。</div></div>
+        </div>
+        <div class="grid2" style="margin-top:15px">
+          <label class="field"><span>为了接三家店，我学了几套接法？</span><input id="round1Ways" data-save type="text" inputmode="numeric" placeholder="填写数字"></label>
+          <label class="field"><span>第一轮最麻烦的一次是什么？</span><textarea id="round1Pain" data-save class="small" placeholder="写一个真实卡点，不写定义"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-title="回到同一个街机：只用一种接法">
+      <div class="canvas">
+        <div class="kicker">第 4 步 · 第二轮</div>
+        <h1>回到刚才的街机页：这次三家都用同样三步</h1>
+        <p class="intro">不要刷新，也不要重新开一局。在同一个街机页返回首页，选择“第二轮 · 一种接法”。</p>
+        <div class="action-strip"><div><b>现在做什么</b>连接 → 查看动作 → 使用动作并拿到结果</div><div><b>操作时间</b>约 10 分钟</div><div><b>完成标准</b>拿到三张回执，并看到两轮对比</div></div>
+        <div class="arcade">
+          <div class="arcade-visual"><div class="shops">🔌 🔎 ✅</div><strong>三家店不一样，接入步骤一样</strong><span>回到同一个游戏页继续</span></div>
+          <div class="arcade-panel"><h3>第二轮怎么做</h3><ol><li>回到街机首页，选择第二轮。</li><li>对三家都使用同样的连接步骤。</li><li>看清每家实际能做的动作。</li><li>使用动作并收齐三张回执。</li></ol><button class="open-game" data-open-game type="button">回到同一个街机页 ↗</button><div class="reuse-note">如果街机页仍开着，这个按钮会回到原来的游戏页；不要刷新页面，以免丢失第一轮统计。</div></div>
+        </div>
+        <div class="grid3" style="margin-top:15px">
+          <label class="field"><span>三家的 Tool 相同吗？</span><select id="round2SameTools" data-save><option value="">请选择</option><option>相同</option><option>不同</option><option>不确定</option></select></label>
+          <label class="field"><span>三家统一的到底是什么？</span><textarea id="round2Unified" data-save class="small" placeholder="先写自己的话"></textarea></label>
+          <label class="field"><span>三张回执上的动作名</span><textarea id="round2Tools" data-save class="small" placeholder="写下三个不同动作名"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-title="回到同一个街机：运行采购攻略">
+      <div class="canvas">
+        <div class="kicker">第 5 步 · 第三轮</div>
+        <h1>Tool 和连接不增加，固定攻略会改变什么？</h1>
+        <p class="intro">回到同一个街机页，选择“第三轮 · 采购攻略”。运行前先记数字，运行后再记一次。</p>
+        <div class="action-strip"><div><b>现在做什么</b>记录前后数字，再启用采购攻略</div><div><b>操作时间</b>约 8 分钟</div><div><b>完成标准</b>前后数字 + 一处方法变化都已记录</div></div>
+        <div class="compare-row">
+          <div class="compare-box"><h3>运行攻略前</h3><div class="numbers"><label class="field"><span>Tool 数量</span><input id="skillBeforeTools" data-save type="text" inputmode="numeric" placeholder="数字"></label><label class="field"><span>已连接商家</span><input id="skillBeforeShops" data-save type="text" inputmode="numeric" placeholder="数字"></label></div></div>
+          <div class="compare-box after"><h3>运行攻略后</h3><div class="numbers"><label class="field"><span>Tool 数量</span><input id="skillAfterTools" data-save type="text" inputmode="numeric" placeholder="数字"></label><label class="field"><span>已连接商家</span><input id="skillAfterShops" data-save type="text" inputmode="numeric" placeholder="数字"></label></div></div>
+        </div>
+        <button class="open-game" data-open-game type="button">回到同一个街机页，运行第三轮 ↗</button>
+        <label class="field" style="margin-top:13px"><span>圈出真正的变化</span><select id="skillRealChange" data-save><option value="">请选择</option><option>能力增加</option><option>步骤稳定</option></select></label>
+        <label class="field" style="margin-top:13px"><span>哪一个细节说明做法稳定了？</span><textarea id="skillChangeEvidence" data-save class="small" placeholder="例如是否漏单、是否收回执、遇到未知商品时怎么办"></textarea></label>
+      </div>
+    </section>
+
+    <section class="step" data-title="用三句证据说清三个概念">
+      <div class="canvas">
+        <div class="kicker">第 6 步 · 用证据说清楚</div>
+        <h1>不做抽象分类，只用今天的证据说清三件事</h1>
+        <p class="intro">一个动作可能同时出现在 MCP 接入和 Skill 流程里。所以这里不问“它只属于哪类”，而是问“什么证据说明这个概念存在”。</p>
+        <div class="action-strip"><div><b>现在做什么</b>根据刚才的真实操作补全三句证据</div><div><b>时间</b>6 分钟</div><div><b>完成标准</b>每句都有具体动作、前后差异或回执作证</div></div>
+        <div class="proof-three">
+          <div class="proof-card"><h3 style="color:var(--blue)">Tool 证据</h3><p>回想第 2 步：它真正对本地文件做了什么？</p><label class="field"><span>Agent 真正执行的动作</span><textarea id="proofToolAction" data-save placeholder="例：读取采购单"></textarea></label><label class="field"><span>我看到的证据</span><textarea id="proofToolEvidence" data-save placeholder="例：它返回了完整路径和文件原文"></textarea></label></div>
+          <div class="proof-card"><h3 style="color:var(--coral)">MCP 证据</h3><p>回想第二轮：三家店哪里不同，哪里一样？</p><label class="field"><span>三家仍然不同的是</span><textarea id="proofMcpDifferent" data-save placeholder="例：各自提供的 Tool 和商品"></textarea></label><label class="field"><span>三家共同统一的是</span><textarea id="proofMcpSame" data-save placeholder="例：连接、查看能力、使用动作、拿到结果的接法"></textarea></label></div>
+          <div class="proof-card"><h3 style="color:var(--mint)">Skill 证据</h3><p>回想第三轮：没增加什么，却稳定了什么？</p><label class="field"><span>启用攻略后没有增加</span><textarea id="proofSkillSame" data-save placeholder="例：Tool 数量和已连接商家"></textarea></label><label class="field"><span>真正变稳定的是</span><textarea id="proofSkillChanged" data-save placeholder="例：读清单、下单、收回执和异常问人的做事顺序"></textarea></label></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" data-title="迁移到自己的项目">
+      <div class="canvas">
+        <div class="kicker">第 7 步 · 带回自己的项目</div>
+        <h1>不用商店故事，换成你自己的项目说三句</h1>
+        <p class="intro">只写具体事情。写完可以一键复制，保存到自己的项目记录中。</p>
+        <div class="action-strip"><div><b>现在做什么</b>各写一个动作、外部系统和重复做法</div><div><b>时间</b>8 分钟</div><div><b>完成标准</b>三句话都具体到自己的项目</div></div>
+        <div class="migration">
+          <label class="field"><span>一个真动作</span><small class="field-note">Agent 真正要执行什么？</small><textarea id="myTool" data-save placeholder="例：读取用户填写的面试回答"></textarea></label>
+          <label class="field"><span>一个外部系统</span><small class="field-note">以后可能需要接到哪里？</small><textarea id="myExternal" data-save placeholder="例：学校活动日历"></textarea></label>
+          <label class="field"><span>一套重复攻略</span><small class="field-note">什么步骤值得下次继续用？</small><textarea id="mySkill" data-save placeholder="例：检查输入→生成结果→检查空状态→手机端复核"></textarea></label>
+        </div>
+        <div id="finalPreview" class="final-preview">我的项目里，一个真动作是：________。
+以后可能要连接的外部系统是：________。
+值得保存成攻略的重复做法是：________。</div>
+        <button id="copyFinal" class="copy-final" type="button">复制三句项目迁移记录</button>
+      </div>
+    </section>
+
+    <section class="step" data-title="小组作业：做一个 Agent 游戏">
+      <div class="canvas">
+        <div class="kicker">第 8 步 · 小组作品</div>
+        <h1>做一个别组的 Agent 能直接玩完的游戏</h1>
+        <p class="intro">3～5 人一组。作品交给别人以后，作者不能站在旁边补充说明。</p>
+        <div class="action-strip"><div><b>游戏长度</b>3 分钟内完成一局</div><div><b>游戏体验</b>每次行动都有变化和反馈</div><div><b>最终验收</b>别组拿自己的 Agent 直接玩完</div></div>
+        <div class="arcade">
+          <div class="arcade-visual"><div class="shops">🎮 🤖 ✨</div><strong>换一种 Agent，也能直接玩</strong><span>同一张使用卡 · 同一个游戏版本</span></div>
+          <div class="arcade-panel"><h3>小组游戏必须做到</h3><ol><li>一句话说清目标和怎样获胜。</li><li>Agent 每行动一次，游戏都会发生变化。</li><li>马上告诉玩家刚才发生了什么。</li><li>有胜利、失败或必须停下来问人的情况。</li></ol><a class="open-game" href="Day03-课后作业/START-HERE-课后作业.md" target="_blank" rel="noopener">查看完整任务卡和评分 ↗</a></div>
+        </div>
+        <div class="grid3" style="margin-top:13px"><label class="field"><span>游戏名与目标</span><textarea id="groupGameGoal" data-save class="small" placeholder="一句话说清怎么玩、怎么赢"></textarea></label><label class="field"><span>Agent 可以做哪些行动</span><textarea id="groupGameActions" data-save class="small" placeholder="例：查看房间、使用物品、提交答案"></textarea></label><label class="field"><span>变化与反馈</span><textarea id="groupGameFeedback" data-save class="small" placeholder="行动后发生什么，玩家马上看到什么"></textarea></label></div>
+        <div class="homework-rule"><b>最后验收：</b>把游戏文件夹和同一张使用卡交给另一组；对方用自己的 Agent，不问作者，玩完一局。</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <button id="prev" class="navbtn" type="button">← 上一步</button>
+    <div class="progress-area"><div id="progressText" class="progress-text">已到达 1 / 8</div><div id="dots" class="dots"></div></div>
+    <button id="next" class="navbtn next" type="button">下一步 →</button>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+  var KEY='day03_student_three_shops_v1';
+  var GAME='Day03-工具日街机/三家店街机.html';
+  var steps=[].slice.call(document.querySelectorAll('.step'));
+  var cur=0,maxSeen=0,toastTimer,resetArmed=false;
+  function el(id){return document.getElementById(id)}
+  function notify(msg){var t=el('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show')},2200)}
+  function values(){var out={};document.querySelectorAll('[data-save]').forEach(function(x){out[x.id]=x.type==='checkbox'?x.checked:x.value});return out}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({cur:cur,maxSeen:maxSeen,values:values()}))}catch(e){}}
+  function load(){try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s)return;Object.keys(s.values||{}).forEach(function(k){var x=el(k);if(x){if(x.type==='checkbox')x.checked=!!s.values[k];else x.value=s.values[k]}});cur=Math.max(0,Math.min(steps.length-1,Number(s.cur)||0));maxSeen=Math.max(cur,Math.min(steps.length-1,Number(s.maxSeen)||0))}catch(e){}}
+  function makeDots(){var box=el('dots');steps.forEach(function(_,i){var b=document.createElement('button');b.type='button';b.className='dot';b.setAttribute('aria-label','前往第 '+(i+1)+' 步');b.addEventListener('click',function(){if(i<=maxSeen)go(i);else notify('请先按顺序完成前面的步骤。')});box.appendChild(b)})}
+  function go(n){cur=Math.max(0,Math.min(steps.length-1,n));maxSeen=Math.max(maxSeen,cur);steps.forEach(function(s,i){s.classList.toggle('active',i===cur);if(i===cur)s.scrollTop=0});el('stepLabel').textContent='第 '+(cur+1)+' 步 / 共 '+steps.length+' 步';el('stepTitle').textContent=steps[cur].dataset.title;el('progressText').textContent='已到达 '+(maxSeen+1)+' / '+steps.length;[].slice.call(el('dots').children).forEach(function(d,i){d.className='dot'+(i===cur?' cur':(i<=maxSeen?' done':''))});el('prev').disabled=cur===0;el('next').disabled=cur===steps.length-1;el('next').textContent=cur===steps.length-1?'已完成 ✓':'下一步 →';history.replaceState(null,'','#step'+(cur+1));save()}
+  function copyText(text){if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(text)}return new Promise(function(resolve,reject){var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')?resolve():reject()}catch(e){reject(e)}ta.remove()})}
+  function openGame(){var w=window.open(GAME,'day03-three-shops-arcade');if(w){try{w.focus()}catch(e){}notify('已打开街机。后面继续回到同一个游戏页。')}else{notify('浏览器阻止了新窗口，请允许弹窗后再试。')}}
+  function finalText(){return '我的项目里，一个真动作是：'+((el('myTool').value||'').trim()||'________')+'。\n以后可能要连接的外部系统是：'+((el('myExternal').value||'').trim()||'________')+'。\n值得保存成攻略的重复做法是：'+((el('mySkill').value||'').trim()||'________')+'。'}
+  function updateFinal(){el('finalPreview').textContent=finalText()}
+  load();makeDots();
+  document.querySelectorAll('[data-save]').forEach(function(x){x.addEventListener('input',function(){save();if(x.id==='myTool'||x.id==='myExternal'||x.id==='mySkill')updateFinal()});x.addEventListener('change',save)});
+  document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){var node=el(b.dataset.copy);copyText(node.innerText||node.textContent||'').then(function(){notify('提示词已复制。')},function(){notify('复制失败，请手动选择文字。')})})});
+  document.querySelectorAll('[data-open-game]').forEach(function(b){b.addEventListener('click',openGame)});
+  el('copyFinal').addEventListener('click',function(){copyText(finalText()).then(function(){notify('三句项目迁移记录已复制。')},function(){notify('复制失败，请手动选择下方文字。')})});
+  el('prev').addEventListener('click',function(){go(cur-1)});el('next').addEventListener('click',function(){if(cur<steps.length-1)go(cur+1)});
+  el('fullscreen').addEventListener('click',function(){if(!document.fullscreenElement){(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement)}else{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}});
+  el('reset').addEventListener('click',function(){if(!resetArmed){resetArmed=true;el('reset').textContent='再点一次确认重置';notify('再点一次才会清空本机记录。');setTimeout(function(){resetArmed=false;el('reset').textContent='重置本机记录'},3500);return}localStorage.removeItem(KEY);location.hash='step1';location.reload()});
+  document.addEventListener('keydown',function(e){var tag=(document.activeElement&&document.activeElement.tagName)||'';var editing=/INPUT|TEXTAREA|SELECT/.test(tag);if(!editing&&(e.key==='ArrowRight'||e.key==='PageDown')){e.preventDefault();if(cur<steps.length-1)go(cur+1)}else if(!editing&&(e.key==='ArrowLeft'||e.key==='PageUp')){e.preventDefault();go(cur-1)}else if(!editing&&(e.key==='f'||e.key==='F')){e.preventDefault();el('fullscreen').click()}});
+  window.addEventListener('hashchange',function(){var m=location.hash.match(/step(\d+)/);if(m)go(Number(m[1])-1)});
+  updateFinal();go(cur);
+})();
+</script>
+</body>
+</html>

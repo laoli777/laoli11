@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三家店，一种接法</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: #f4f7fc; color: #0a0f1f; min-height: 100vh; padding: 24px 18px;
+         font-size: 20px; line-height: 1.55;
+         background-image: linear-gradient(rgba(43,92,255,.04) 1px, transparent 1px),
+                           linear-gradient(90deg, rgba(43,92,255,.04) 1px, transparent 1px);
+         background-size: 32px 32px; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  h1 { color: #2b5cff; font-size: 38px; line-height: 1.2; margin-bottom: 8px; padding-right: 72px; }
+  .sub { font-size: 20px; margin-bottom: 18px; color: #35415c; }
+  .card { background: #fff; border: 1px solid #dbe4fb; border-radius: 18px; padding: 24px;
+          box-shadow: 0 8px 24px rgba(43,92,255,.09); margin-bottom: 16px; position: relative; overflow: hidden; }
+  .btn { background: #2b5cff; color: #fff; border: 0; border-radius: 12px; padding: 13px 22px;
+         font-size: 18px; font-weight: 700; cursor: pointer; font-family: inherit;
+         min-height: 48px;
+         box-shadow: 0 5px 12px rgba(43,92,255,.18); transition: transform .1s, box-shadow .1s, filter .1s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(43,92,255,.24); filter: saturate(1.08); }
+  .btn:active { transform: scale(.96); box-shadow: 0 2px 7px rgba(43,92,255,.18); }
+  .btn.ghost { background: #eef3ff; color: #2b5cff; }
+  .btn.teal { background: #10e0c0; color: #04302a; font-weight: 700; }
+  .btn.big { font-size: 21px; padding: 16px 28px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn:focus-visible, .shopdoor:focus-visible, .tab:focus-visible, .opt:focus-visible, .filerow:focus-visible {
+    outline: 3px solid rgba(43,92,255,.35); outline-offset: 2px;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stat { font-size: 17px; font-weight: 700; background: #eef3ff; border-radius: 9px;
+          padding: 6px 12px; display: inline-block; margin: 3px 5px 0 0; }
+  .task { background: #fff8e1; border: 2px solid #f0c541; border-radius: 10px; padding: 10px 14px;
+          font-size: 18px; font-weight: 650; margin-bottom: 14px; }
+  .talk { background: #eef3ff; border-left: 5px solid #2b5cff; border-radius: 8px; padding: 10px 12px;
+          margin: 10px 0; font-size: 18px; }
+  .qcard { background: #0a0f1f; color: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 12px;
+           font-size: 22px; font-weight: 700; line-height: 1.65; }
+  .qcard span { color: #10e0c0; }
+  .shops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .shopdoor { border: 2px solid #dbe4fb; border-radius: 12px; padding: 14px 8px; text-align: center;
+              cursor: pointer; background: #f9fbff; transition: transform .12s, box-shadow .12s; }
+  .shopdoor:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(43,92,255,.15); }
+  .shopdoor.done { background: #e2fbf5; border-color: #10e0c0; }
+  .shopdoor .em { font-size: 34px; }
+  .shopdoor .nm { font-size: 19px; font-weight: 800; margin: 4px 0 2px; }
+  .shopdoor .style { font-size: 17px; color: #2b5cff; }
+  .rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .roundcard { border: 2px solid #dbe4fb; border-radius: 12px; padding: 14px; background: #f9fbff;
+               display: flex; flex-direction: column; gap: 8px; min-height: 172px; }
+  .roundcard.done { background: #eafbf7; border-color: #10e0c0; }
+  .roundcard .round-icon { font-size: 42px; line-height: 1; margin-bottom: 2px; }
+  .roundcard .roundn { color: #2b5cff; font-size: 17px; font-weight: 800; }
+  .roundcard h2 { font-size: 22px; line-height: 1.35; }
+  .roundcard p { font-size: 18px; line-height: 1.55; color: #46516b; flex: 1; }
+  .roundcard .btn { width: 100%; padding-left: 10px; padding-right: 10px; }
+  .resetbox { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #b9c9f5; }
+  /* 奶茶店聊天 */
+  .chatbox { background: #f0fff9; border: 2px solid #b9ecd9; border-radius: 12px; padding: 12px; min-height: 180px; }
+  .cmsg { max-width: 82%; padding: 10px 14px; border-radius: 12px; margin: 7px 0; font-size: 18px;
+          animation: pop .25s ease; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  .cmsg.shop { background: #fff; border: 1.5px solid #b9ecd9; }
+  .cmsg.me { background: #2b5cff; color: #fff; margin-left: auto; }
+  /* 文具店表单 */
+  .gov { background: #f7f7f2; border: 2px solid #c9c9b8; border-radius: 6px; padding: 18px; font-size: 18px; }
+  .gov h3 { font-size: 20px; text-align: center; letter-spacing: 6px; margin-bottom: 10px; }
+  .gov table { width: 100%; border-collapse: collapse; font-size: 18px; margin-bottom: 12px; }
+  .gov td, .gov th { border: 1px solid #c9c9b8; padding: 8px 10px; text-align: left; }
+  .stamp { position: absolute; right: 20px; top: 20px; border: 3px solid #c02020; color: #c02020;
+           border-radius: 8px; padding: 4px 10px; font-weight: 800; transform: rotate(-12deg) scale(0);
+           transition: transform .25s cubic-bezier(.3,1.6,.5,1); font-size: 17px; }
+  .stamp.on { transform: rotate(-12deg) scale(1); }
+  .stamp.blue { border-color: #2b5cff; color: #2b5cff; }
+  input[type=text], input[type=number] { padding: 12px; border: 2px solid #dbe4fb; border-radius: 9px;
+        font-size: 18px; font-family: inherit; width: 100%; }
+  /* 打印店向导 */
+  .dots { display: flex; gap: 8px; justify-content: center; margin: 8px 0; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #dbe4fb; }
+  .dot.on { background: #2b5cff; }
+  .filerow { border: 1.5px solid #dbe4fb; border-radius: 8px; padding: 11px 14px; margin: 6px 0;
+             cursor: pointer; font-size: 18px; min-height: 48px; }
+  .filerow.sel { border-color: #2b5cff; background: #eef3ff; }
+  .prbar { height: 14px; background: #eef3ff; border-radius: 999px; overflow: hidden; margin: 10px 0; }
+  .prbar > div { height: 100%; width: 0%; background: #2b5cff; transition: width 1.6s linear; }
+  /* 回执 */
+  .receipts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .rc { border: 2px dashed #9fb4e8; border-radius: 9px; padding: 10px 12px; font-size: 17px;
+        background: #fff; animation: pop .3s ease; }
+  .rc b { display: block; font-size: 17px; }
+  /* 第二轮统一面板 */
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab { flex: 1; text-align: center; padding: 11px; border-radius: 10px 10px 0 0; cursor: pointer;
+         background: #eef3ff; font-size: 18px; font-weight: 700; min-height: 48px; }
+  .tab.on { background: #2b5cff; color: #fff; }
+  .tab.ok::after { content: " ✅"; }
+  .panel { border: 2px solid #2b5cff; border-radius: 0 10px 10px 10px; padding: 14px; }
+  .stepline { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-size: 18px; }
+  .stepn { width: 26px; height: 26px; border-radius: 50%; background: #eef3ff; color: #2b5cff;
+           display: flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; }
+  .cap { background: #f6f9ff; border: 1.5px solid #b9c9f5; border-radius: 10px; padding: 11px 13px;
+         font-size: 18px; margin: 6px 0; animation: pop .3s; }
+  .opt { display: inline-block; background: #f6f9ff; border: 1.5px solid #b9c9f5; border-radius: 8px;
+         padding: 8px 12px; font-size: 18px; line-height: 26px; min-height: 44px; cursor: pointer; margin: 3px; user-select: none; }
+  .opt.sel { background: #2b5cff; color: #fff; border-color: #2b5cff; }
+  .opt.sel::after { content: " ✓"; font-weight: 900; }
+  /* 第三轮：可视化采购路线 */
+  .route3 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin: 16px 0; }
+  .route-step { position: relative; min-height: 70px; padding: 10px 7px; border: 2px solid #dbe4fb;
+                border-radius: 12px; background: #f8faff; color: #66718a; text-align: center;
+                font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+                transition: transform .2s, background .2s, border-color .2s, color .2s; }
+  .route-step.current { background: #fff4c8; border-color: #f0c541; color: #594400; transform: translateY(-3px); }
+  .route-step.done { background: #e2fbf5; border-color: #10c9ad; color: #075f51; }
+  .route-step.done::after { content: "✓"; position: absolute; top: -8px; right: -5px; width: 24px; height: 24px;
+                            border-radius: 50%; background: #10c9ad; color: #fff; line-height: 24px; }
+  .goods3 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+  .good3 { border: 2px solid #dbe4fb; border-radius: 14px; padding: 14px 10px; background: #fff;
+           text-align: center; transition: transform .2s, border-color .2s, background .2s; }
+  .good3 .icon { font-size: 34px; line-height: 1; }
+  .good3 b { display: block; margin: 7px 0 3px; font-size: 18px; }
+  .good3 .good-status { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #eef3ff;
+                        color: #52617e; font-size: 16px; font-weight: 800; }
+  .good3.working { border-color: #f0c541; background: #fff9df; transform: translateY(-3px); }
+  .good3.done { border-color: #10c9ad; background: #eafbf7; }
+  .good3.done .good-status { background: #10c9ad; color: #fff; }
+  .good3.missing { border-color: #ff6b6b; background: #fff0f0; animation: shake .3s; }
+  .good3.missing .good-status { background: #ff6b6b; color: #fff; }
+  .good3.held { border-color: #f0a500; background: #fff7d8; }
+  .good3.held .good-status { background: #f0a500; color: #fff; }
+  .receipt-wall { min-height: 76px; border: 2px dashed #9fb4e8; border-radius: 12px; padding: 12px;
+                  background: #f8faff; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .receipt-wall .empty { color: #66718a; font-size: 16px; }
+  .route-note { margin: 12px 0; padding: 12px 14px; border-radius: 11px; background: #eef3ff;
+                font-size: 18px; font-weight: 700; }
+  .route-note.warn { background: #fff4d6; border-left: 6px solid #f0a500; }
+  .decision3 { margin-top: 12px; padding: 16px; border: 2px solid #f0c541; border-radius: 14px; background: #fff9df; }
+  .decision3 h3 { font-size: 22px; margin-bottom: 8px; }
+  .finish3 { margin-top: 14px; padding: 16px; border-radius: 14px; background: #e2fbf5;
+             border: 2px solid #10c9ad; text-align: center; font-size: 20px; font-weight: 800; animation: pop .3s; }
+  .bit { position: absolute; width: 8px; height: 8px; border-radius: 2px; z-index: 9; animation: fall 1.2s ease-in forwards; }
+  @keyframes fall { to { transform: translate(var(--dx), 240px) rotate(320deg); opacity: 0; } }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  #mute { position: fixed; top: 10px; right: 12px; z-index: 99; }
+  @media (max-width: 640px) {
+    body { padding: 14px 10px 24px; }
+    h1 { font-size: 30px; }
+    .card { padding: 14px; }
+    .rounds { grid-template-columns: 1fr; }
+    .roundcard { min-height: 0; }
+    .shops { gap: 6px; }
+    .shopdoor { padding: 10px 4px; }
+    .shopdoor .em { font-size: 28px; }
+    .shopdoor .nm { font-size: 17px; }
+    .tabs { gap: 3px; }
+    .tab { padding: 9px 3px; font-size: 16px; }
+    .panel { padding: 11px; }
+    .stepline { align-items: flex-start; }
+    .stamp { position: static; margin: 12px 0 0 auto; max-width: 100%; width: fit-content;
+             transform: rotate(-4deg) scale(0); }
+    .stamp.on { transform: rotate(-4deg) scale(1); }
+    .qcard { font-size: 18px; padding: 14px; }
+    .route3 { grid-template-columns: repeat(3, 1fr); }
+    .goods3 { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<button class="btn ghost" id="mute" onclick="MUTE=!MUTE;this.textContent=MUTE?'🔇':'🔊'">🔊</button>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let MUTE = false, AC = null;
+function beep(f, d = .09, t = "square", v = .05) {
+  if (MUTE) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = t; o.frequency.value = f; g.gain.value = v;
+    o.connect(g); g.connect(AC.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); o.stop(AC.currentTime + d);
+  } catch (e) {}
+}
+const clickS = () => beep(660, .05, "square", .03);
+const okS = () => { beep(523, .1, "triangle", .06); setTimeout(() => beep(784, .12, "triangle", .06), 90); };
+const winS = () => [523,659,784,1046].forEach((f,i) => setTimeout(() => beep(f,.14,"triangle",.06), i*100));
+const buzz = () => beep(110, .28, "sawtooth", .07);
+function confetti(host, x, y, n = 26) {
+  const cs = ["#2b5cff","#10e0c0","#f0c541","#ff6b6b"];
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement("div");
+    b.className = "bit";
+    b.style.left = x + (Math.random()*90-45) + "px"; b.style.top = y + "px";
+    b.style.background = cs[i%4]; b.style.setProperty("--dx", (Math.random()*120-60)+"px");
+    b.style.animationDelay = (Math.random()*.25)+"s";
+    host.appendChild(b); setTimeout(() => b.remove(), 1600);
+  }
+}
+const TASK = `<div class="task">📋 班级采购单：奶茶 2 杯（少糖）· 记号笔 3 支（黑色）· A3 海报 1 份（彩色）</div>`;
+const S = { r1: { done: [false,false,false], clicks: 0, t0: 0, t: 0 },
+            r2: { done: [false,false,false], clicks: 0, t0: 0, t: 0 },
+            r3: { done: false }, receipts: [] };
+let R3running = false, R3resolved = false;
+
+/* ============ 首页 ============ */
+function menu(askReset = false, notice = "") {
+  R3running = false;
+  const finished = [S.r1.done.every(Boolean), S.r2.done.every(Boolean), S.r3.done];
+  app.innerHTML = `
+    <h1>三家店，一种接法</h1>
+    <div class="sub">班级今天开张，你的 Agent 要替全班采购。每轮约 8 分钟，<b>听老师口令</b>再进入。</div>
+    ${TASK}
+    <div class="card">
+      <div class="row"><span class="stat">已完成：${finished.filter(Boolean).length}/3 轮</span><span class="stat">进度只保留在当前页面</span></div>
+      ${notice ? `<div class="talk">${notice}</div>` : ""}
+      <div class="rounds">
+        <section class="roundcard ${finished[0]?"done":""}">
+          <div class="round-icon" aria-hidden="true">🏪</div>
+          <div class="roundn">第一轮 ${finished[0]?"· 已完成 ✅":""}</div>
+          <h2>三家店各说各话</h2>
+          <p>逐家学习三套互不相同的下单方式。</p>
+          <button class="btn ${finished[0]?"ghost":""}" onclick="r1_menu()">${finished[0]?"查看结果":"进入第一轮"}</button>
+        </section>
+        <section class="roundcard ${finished[1]?"done":""}">
+          <div class="round-icon" aria-hidden="true">🤝</div>
+          <div class="roundn">第二轮 ${finished[1]?"· 已完成 ✅":""}</div>
+          <h2>一种接法</h2>
+          <p>对三家店重复同样三步，比较两轮差异。</p>
+          <button class="btn ghost" onclick="r2_menu()">${finished[1]?"查看结果":"进入第二轮"}</button>
+        </section>
+        <section class="roundcard ${finished[2]?"done":""}">
+          <div class="round-icon" aria-hidden="true">🧭</div>
+          <div class="roundn">第三轮 ${finished[2]?"· 已完成 ✅":""}</div>
+          <p>启用保存的固定打法，看它遇到缺货如何停下。</p>
+          <button class="btn ghost" onclick="r3_start()">${finished[2]?"重看第三轮":"进入第三轮"}</button>
+        </section>
+      </div>
+      <div class="resetbox">
+        ${askReset ? `<div class="talk">重置会清空三轮进度、计时、点击数和回执。</div>
+          <div class="row"><button class="btn" onclick="resetAll()">确认清空，从第一轮开始</button><button class="btn ghost" onclick="menu()">取消</button></div>`
+        : `<button class="btn ghost" onclick="menu(true)">↻ 重置全部进度</button>`}
+      </div>
+    </div>`;
+}
+
+function resetAll() {
+  S.r1 = { done: [false,false,false], clicks: 0, t0: 0, t: 0 };
+  S.r2 = { done: [false,false,false], clicks: 0, t0: 0, t: 0 };
+  S.r3 = { done: false };
+  S.receipts = [];
+  C1 = C2 = C3 = R2 = null;
+  R3running = R3resolved = false;
+  menu(false, "已清空进度。等老师口令，再从第一轮开始。");
+}
+
+/* ============ 第一轮：各说各话 ============ */
+function r1_menu(msg) {
+  if (!S.r1.t0) S.r1.t0 = Date.now();
+  const d = S.r1.done;
+  app.innerHTML = `
+    <h1>第一轮 · 三家店各说各话</h1>
+    ${TASK}
+    <div class="row">
+      <span class="stat">已学接法：${d.filter(Boolean).length}/3 套</span>
+      <span class="stat">累计点击：${S.r1.clicks}</span>
+    </div>
+    <div class="shops">
+      <div class="shopdoor ${d[0]?"done":""}" role="button" tabindex="0" onclick="r1_enter(0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();r1_enter(0)}"><div class="em">🧋</div><div class="nm">茶言观色</div><div class="style">聊天式 · 有黑话</div>${d[0]?"✅ 已下单":""}</div>
+      <div class="shopdoor ${d[1]?"done":""}" role="button" tabindex="0" onclick="r1_enter(1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();r1_enter(1)}"><div class="em">✏️</div><div class="nm">9号文具仓</div><div class="style">表单式 · 要货号</div>${d[1]?"✅ 已下单":""}</div>
+      <div class="shopdoor ${d[2]?"done":""}" role="button" tabindex="0" onclick="r1_enter(2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();r1_enter(2)}"><div class="em">🖨</div><div class="nm">快印侠</div><div class="style">向导式 · 五连点</div>${d[2]?"✅ 已下单":""}</div>
+    </div>
+    ${msg ? `<div class="talk">${msg}</div>` : `<div class="talk">三家店，三种完全不同的下单方式。挨个进去，把采购单买齐。</div>`}
+    <div class="receipts">${S.receipts.filter(r=>r.round===1).map(r=>`<div class="rc"><b>${r.title}</b>${r.body}</div>`).join("")}</div>
+    ${d.every(Boolean) ? `<div class="card" style="margin-top:12px">
+        <div class="talk">🌸 <b>公告：第四家店【花花世界】下周入驻。</b>接入方式：未知——反正又是全新的一套。</div>
+        <div class="qcard">你刚才学了 <span>3 套</span>互相不通的接法，点了 <span>${S.r1.clicks} 次</span>，用时 <span>${S.r1.t = S.r1.t || Math.round((Date.now()-S.r1.t0)/1000), S.r1.t} 秒</span>。<br>如果再来第 4 家、第 5 家……<span>还要学几套？</span><br><br>停在这里，抬头。</div>
+      </div>` : ""}
+    <button class="btn ghost" style="margin-top:10px" onclick="menu()">← 回首页</button>`;
+}
+
+function r1_enter(i) {
+  if (S.r1.done[i]) {
+    r1_menu("这家店的回执已经收好了，不需要重复下单。");
+    return;
+  }
+  [s1_start, s2_start, s3_start][i]();
+}
+
+/* --- 店1 奶茶店：聊天式 --- */
+let C1;
+function s1_start() {
+  C1 = { step: 0, flavor: null, cups: null };
+  s1_render([["shop","欢迎光临茶言观色～🍃 本店规矩：先选口味，再报杯数，最后对甜度暗号。今天喝点什么？"]], `
+    <span class="opt" onclick="s1_flavor('四季春')">四季春</span>
+    <span class="opt" onclick="s1_flavor('茉莉绿')">茉莉绿</span>
+    <span class="opt" onclick="s1_flavor('红茶')">红茶</span>`);
+}
+function s1_render(msgs, ctl) {
+  app.innerHTML = `
+    <h1>🧋 茶言观色（聊天式接法）</h1>
+    ${TASK}
+    <div class="card">
+      <div class="chatbox">${msgs.map(m=>`<div class="cmsg ${m[0]}">${m[1]}</div>`).join("")}</div>
+      <div class="row" style="margin-top:10px" id="c1ctl">${ctl}</div>
+    </div>
+    <button class="btn ghost" onclick="r1_menu()">← 回店铺街</button>`;
+  C1.msgs = msgs;
+}
+function s1_flavor(f) {
+  S.r1.clicks++; clickS(); C1.flavor = f;
+  s1_render([...C1.msgs, ["me", f], ["shop", "好嘞～几杯呀？（请直接输入数字）"]],
+    `<input type="number" id="cups" min="1" max="9" style="width:100px"><button class="btn" onclick="s1_cups()">发送</button>`);
+}
+function s1_cups() {
+  S.r1.clicks++; clickS();
+  const n = +document.getElementById("cups").value;
+  if (n !== 2) {
+    buzz();
+    s1_render([...C1.msgs, ["me", n + " 杯"], ["shop", "诶？采购单上写的是 2 杯哦，再数一遍～"]],
+      `<input type="number" id="cups" min="1" max="9" style="width:100px"><button class="btn" onclick="s1_cups()">发送</button>`);
+    return;
+  }
+  C1.cups = n;
+  s1_render([...C1.msgs, ["me", "2 杯"], ["shop", "最后对暗号：本店把「少糖」叫作<b>三分春色</b>，请照说，不然小妹听不懂～"]],
+    `<span class="opt" onclick="s1_sugar('少糖')">少糖</span>
+     <span class="opt" onclick="s1_sugar('三分春色')">三分春色</span>
+     <span class="opt" onclick="s1_sugar('半糖')">半糖</span>`);
+}
+async function s1_sugar(s) {
+  S.r1.clicks++; clickS();
+  if (s !== "三分春色") {
+    buzz();
+    s1_render([...C1.msgs, ["me", s], ["shop", "？小妹真的听不懂呢～本店只认<b>三分春色</b>哦，请重说～"]],
+      `<span class="opt" onclick="s1_sugar('少糖')">少糖</span>
+       <span class="opt" onclick="s1_sugar('三分春色')">三分春色</span>
+       <span class="opt" onclick="s1_sugar('半糖')">半糖</span>`);
+    return;
+  }
+  okS();
+  s1_render([...C1.msgs, ["me", "三分春色"], ["shop", "收到～ " + C1.flavor + " 2 杯 · 三分春色。手写小票给您 💚"]], "");
+  S.receipts.push({ round: 1, title: "🧋 茶言观色·手写小票", body: C1.flavor + "×2 · 三分春色" });
+  S.r1.done[0] = true;
+  await sleep(1200);
+  r1_menu("第一套接法学完了：聊天式、有黑话。下一家的玩法完全不同。");
+}
+
+/* --- 店2 文具店：公文表单式 --- */
+let C2;
+function s2_start() {
+  C2 = { submitting: false };
+  app.innerHTML = `
+    <h1>✏️ 9号文具仓（表单式接法）</h1>
+    ${TASK}
+    <div class="card">
+      <div class="gov">
+        <h3>物 资 领 用 申 请</h3>
+        <table>
+          <tr><th>品名</th><th>编号</th></tr>
+          <tr><td>记号笔（黑）</td><td>黑笔 3 号</td></tr>
+          <tr><td>记号笔（红）</td><td>红笔 4 号</td></tr>
+          <tr><td>透明胶带</td><td>胶带 7 号</td></tr>
+          <tr><td>A4 复印纸</td><td>复印纸 1 号</td></tr>
+        </table>
+        <div style="font-size:17px;margin-bottom:8px">申请格式（必须严格遵守）：<b>货号 × 数量</b>，例：复印纸 1 号×5包</div>
+        <input type="text" id="gform" placeholder="请按格式填写……">
+        <button class="btn" style="margin-top:8px" onclick="s2_submit()">提交审批</button>
+      </div>
+      <div class="stamp" id="stamp"></div>
+    </div>
+    <button class="btn ghost" onclick="r1_menu()">← 回店铺街</button>`;
+}
+async function s2_submit() {
+  if (C2.submitting) return;
+  S.r1.clicks++; clickS();
+  const v = (document.getElementById("gform").value || "").trim();
+  const stamp = document.getElementById("stamp");
+  if (v !== "黑笔 3 号×3支") {
+    buzz();
+    stamp.className = "stamp"; stamp.textContent = /.+\d+\s*号×\d+.+/.test(v) ? "驳回：品项或数量与采购单不符" : "驳回：格式不符";
+    requestAnimationFrame(() => stamp.classList.add("on"));
+    document.querySelector(".gov").classList.add("shake");
+    setTimeout(() => document.querySelector(".gov").classList.remove("shake"), 350);
+    return;
+  }
+  C2.submitting = true;
+  const submitBtn = document.querySelector(".gov .btn");
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "审批中…"; }
+  stamp.className = "stamp blue"; stamp.textContent = "受理中…";
+  requestAnimationFrame(() => stamp.classList.add("on"));
+  await sleep(1600);
+  stamp.textContent = "审批通过 ✅ 文具回执第 9 号"; okS();
+  S.receipts.push({ round: 1, title: "✏️ 9号仓·审批回执", body: "黑笔 3 号×3支 · 回执第 9 号" });
+  S.r1.done[1] = true;
+  await sleep(1200);
+  r1_menu("第二套接法学完了：表单式、查编号、等审批。还剩一家。");
+}
+
+/* --- 店3 打印店：五步向导式 --- */
+let C3;
+function s3_start() { C3 = { step: 1, file: null, paper: null, color: null, copies: null }; s3_render(); }
+function s3_render(err) {
+  const dots = [1,2,3,4,5].map(i => `<div class="dot ${C3.step >= i ? "on" : ""}"></div>`).join("");
+  let body = "";
+  if (C3.step === 1) body = `
+    <div style="font-weight:800;font-size:18px">第 1 步，共 5 步 · 选择要打印的文件：</div>
+    <div class="filerow ${C3.file==='海报'?'sel':''}" onclick="C3.file='海报';S.r1.clicks++;clickS();s3_render()">📄 班级海报（最终版）</div>
+    <div class="filerow ${C3.file==='简历'?'sel':''}" onclick="C3.file='简历';S.r1.clicks++;clickS();s3_render()">📄 个人简历（最新版）</div>
+    <div class="filerow ${C3.file==='猫'?'sel':''}" onclick="C3.file='猫';S.r1.clicks++;clickS();s3_render()">🐱 猫猫图（请勿删除）</div>
+    <button class="btn" style="margin-top:8px" onclick="s3_next(C3.file, 2)">下一步</button>`;
+  if (C3.step === 2) body = `
+    <div style="font-weight:800;font-size:18px">第 2 步，共 5 步 · 纸张规格：</div>
+    <div class="row" style="margin:8px 0">
+      ${["A4","A3","A5"].map(p=>`<span class="opt ${C3.paper===p?'sel':''}" onclick="C3.paper='${p}';S.r1.clicks++;clickS();s3_render()">${p}</span>`).join("")}
+    </div><button class="btn" onclick="s3_next(C3.paper, 3)">下一步</button>`;
+  if (C3.step === 3) body = `
+    <div style="font-weight:800;font-size:18px">第 3 步，共 5 步 · 色彩：</div>
+    <div class="row" style="margin:8px 0">
+      ${["彩色","黑白"].map(p=>`<span class="opt ${C3.color===p?'sel':''}" onclick="C3.color='${p}';S.r1.clicks++;clickS();s3_render()">${p}</span>`).join("")}
+    </div><button class="btn" onclick="s3_next(C3.color, 4)">下一步</button>`;
+  if (C3.step === 4) body = `
+    <div style="font-weight:800;font-size:18px">第 4 步，共 5 步 · 份数：</div>
+    <input type="number" id="copies" min="1" max="99" style="width:100px" value="${C3.copies||""}">
+    <button class="btn" onclick="C3.copies=+document.getElementById('copies').value;S.r1.clicks++;clickS();s3_next(C3.copies,5)">下一步</button>`;
+  if (C3.step === 5) {
+    const bad = !(C3.file === "海报" && C3.paper === "A3" && C3.color === "彩色" && C3.copies === 1);
+    body = `
+    <div style="font-weight:800;font-size:18px">第 5 步，共 5 步 · 确认订单：</div>
+    <div class="cap">文件：${C3.file || "—"} ｜ 纸张：${C3.paper || "—"} ｜ 色彩：${C3.color || "—"} ｜ 份数：${C3.copies || "—"}</div>
+    ${bad ? `<div class="talk">⚠ 和采购单（A3 海报 1 份·彩色）对不上。返回修改。</div>
+             <button class="btn ghost" onclick="C3.step=1;s3_render()">返回第 1 步</button>`
+          : `<button class="btn" onclick="s3_print()">确认，开始打印 🖨</button>`}`;
+  }
+  if (C3.step === 6) body = `
+    <div style="text-align:center;font-size:40px">🖨</div>
+    <div class="prbar"><div id="pb"></div></div>
+    <div style="text-align:center;font-size:17px">吱——吱——吱——</div>`;
+  app.innerHTML = `
+    <h1>🖨 快印侠（向导式接法）</h1>
+    ${TASK}
+    <div class="card"><div class="dots">${dots}</div>${err ? `<div class="talk">${err}</div>` : ""}${body}</div>
+    <button class="btn ghost" onclick="r1_menu()">← 回店铺街</button>`;
+}
+function s3_next(v, to) { S.r1.clicks++; clickS(); if (!v) { buzz(); s3_render("这一步还没选呢。"); return; } C3.step = to; s3_render(); }
+async function s3_print() {
+  S.r1.clicks++; C3.step = 6; s3_render();
+  requestAnimationFrame(() => { const pb = document.getElementById("pb"); if (pb) pb.style.width = "100%"; });
+  beep(200, 1.4, "sawtooth", .03);
+  await sleep(1800); okS();
+  S.receipts.push({ round: 1, title: "🖨 快印侠·取件凭条", body: "A3 彩色 ×1 · 取件第 23 号" });
+  S.r1.done[2] = true;
+  r1_menu("第三套接法也学完了。三家店，三套完全不通的规矩——你全背下来了。");
+}
+
+/* ============ 第二轮：一种接法 ============ */
+let R2;
+const SHOPS2 = [
+  { nm: "🧋 茶言观色", action: "下单奶茶", params: [["口味",["四季春","茉莉绿","红茶"]],["杯数",["1","2","3"]],["甜度",["少糖","半糖","全糖"]]],
+    want: { 口味: null, 杯数: "2", 甜度: "少糖" }, rc: ["🧋 奶茶回执", "奶茶 2 杯 · 少糖 ✅"] },
+  { nm: "✏️ 9号文具仓", action: "领取文具", params: [["品名",["记号笔(黑)","记号笔(红)","胶带"]],["数量",["1","3","5"]]],
+    want: { 品名: "记号笔(黑)", 数量: "3" }, rc: ["✏️ 文具回执", "黑色记号笔 3 支 ✅"] },
+  { nm: "🖨 快印侠", action: "打印海报", params: [["文件",["班级海报","个人简历"]],["纸张",["A4","A3"]],["色彩",["彩色","黑白"]],["份数",["1","2"]]],
+    want: { 文件: "班级海报", 纸张: "A3", 色彩: "彩色", 份数: "1" }, rc: ["🖨 打印回执", "A3 彩色海报 1 份 ✅"] }
+];
+function r2_menu() {
+  if (!S.r2.t0) S.r2.t0 = Date.now();
+  if (!R2) R2 = { tab: 0, state: [0,0,0], sel: [{},{},{}], error: null };
+  const i = R2.tab, sh = SHOPS2[i], st = R2.state[i];
+  app.innerHTML = `
+    <h1>第二轮 · 一种接法</h1>
+    ${TASK}
+    <div class="row">
+      <span class="stat">同一套三步 × 3 家店</span>
+      <span class="stat">点击：${S.r2.clicks}</span>
+      <span class="stat">回执：${S.r2.done.filter(Boolean).length}/3</span>
+    </div>
+    <div style="margin-top:10px">
+      <div class="tabs">${SHOPS2.map((s,k)=>`<div class="tab ${k===R2.tab?"on":""} ${S.r2.done[k]?"ok":""}" onclick="R2.tab=${k};r2_menu()">${s.nm}</div>`).join("")}</div>
+      <div class="panel">
+        ${R2.error && R2.error.shop === i ? `<div class="talk" role="status" aria-live="polite">⚠ ${R2.error.text}</div>` : ""}
+        <div class="stepline"><div class="stepn">1</div>
+          ${st >= 1 ? `<b>已连接 🤝</b>` : `<button class="btn" onclick="r2_conn(${i})">连接这家店</button>`}</div>
+        <div class="stepline"><div class="stepn">2</div>
+          ${st >= 2 ? `<div class="cap">这家店可以替你：<b>${sh.action}</b><br>需要说清：${sh.params.map(p=>p[0]).join("、")}</div>`
+                    : `<button class="btn" ${st<1?"disabled":""} onclick="r2_cap(${i})">你能做什么？</button>`}</div>
+        <div class="stepline" style="align-items:flex-start"><div class="stepn">3</div>
+          <div style="flex:1">
+          ${st >= 2 && !S.r2.done[i] ? `
+            ${sh.params.map(p=>`<div style="margin:4px 0"><span style="font-size:16px;font-weight:700">${p[0]}：</span>
+              ${p[1].map(o=>`<span class="opt ${R2.sel[i][p[0]]===o?"sel":""}" onclick="R2.sel[${i}]['${p[0]}']='${o}';R2.error=null;S.r2.clicks++;clickS();r2_menu()">${o}</span>`).join("")}</div>`).join("")}
+            <button class="btn" style="margin-top:8px" onclick="r2_call(${i})">请它执行「${sh.action}」</button>`
+          : S.r2.done[i] ? `<b>回执已收 ✅</b>` : `<span style="font-size:16px">（先完成上面两步）</span>`}
+          </div></div>
+      </div>
+    </div>
+    <div class="receipts">${S.receipts.filter(r=>r.round===2).map(r=>`<div class="rc"><b>${r.title}</b>${r.body}</div>`).join("")}</div>
+    ${S.r2.done.every(Boolean) ? r2_final() : ""}
+    <button class="btn ghost" style="margin-top:10px" onclick="menu()">← 回首页</button>`;
+}
+function r2_conn(i) { S.r2.clicks++; R2.error = null; okS(); R2.state[i] = 1; r2_menu(); }
+function r2_cap(i) { S.r2.clicks++; R2.error = null; clickS(); R2.state[i] = 2; r2_menu(); }
+function r2_call(i) {
+  S.r2.clicks++;
+  const sh = SHOPS2[i], sel = R2.sel[i];
+  for (const k of Object.keys(sh.want)) {
+    if (!sel[k]) {
+      R2.error = { shop: i, text: `还没选「${k}」。先把这一项说清，再试一次。` };
+      buzz(); r2_menu();
+      const p = document.querySelector(".panel"); if (p) p.classList.add("shake");
+      return;
+    }
+    if (sh.want[k] !== null && sel[k] !== sh.want[k]) {
+      R2.error = { shop: i, text: `「${k}」和采购单对不上。请核对黄色采购单后重选。` };
+      buzz(); r2_menu();
+      const p = document.querySelector(".panel"); if (p) p.classList.add("shake");
+      return;
+    }
+  }
+  R2.error = null;
+  okS();
+  S.receipts.push({ round: 2, title: sh.rc[0] + " " + sh.nm, body: sh.rc[1] });
+  S.r2.done[i] = true;
+  if (S.r2.done.every(Boolean)) { S.r2.t = Math.round((Date.now() - S.r2.t0) / 1000); winS(); }
+  r2_menu();
+}
+function r2_final() {
+  return `<div class="card" style="margin-top:12px">
+    <div class="qcard">三家店会做的事不同：下单奶茶、领取文具、打印海报。<br>
+    但你对每一家做的都是同样三步：<span>连接 → 看能做什么 → 请它做并收回执</span>。<br><br>
+    第一轮：3 套接法，${S.r1.clicks || "?"} 次点击，${S.r1.t || "?"} 秒。<br>
+    第二轮：<span>1 套接法</span>，${S.r2.clicks} 次点击，${S.r2.t} 秒。<br><br>
+    问题来了：三家店卖的东西变一样了吗？没有。<br><span>那到底是什么被统一了？</span><br><br>停在这里，抬头。</div>
+  </div>`;
+}
+
+/* ============ 第三轮：采购攻略 ============ */
+async function r3_start() {
+  R3running = false;
+  R3resolved = false;
+  app.innerHTML = `
+    <h1>第三轮 · 采购攻略</h1>
+    <div class="task">📋 第二张采购单：奶茶 3 杯（少糖）· 记号笔 2 支（黑色）· A3 海报 2 份（彩色）· <b>气球 10 个</b></div>
+    <div class="card">
+      <div class="row">
+        <span class="stat">它会做的事：4 项</span>
+        <span class="stat">它能联系的商家：3 家</span>
+      </div>
+      <div class="talk">新采购单来了。这次不逐家手点——启用你保存的「开课采购攻略」，看它自己跑。</div>
+      <button class="btn big teal" id="run3" onclick="r3_run()">▶ 启用「开课采购攻略」</button>
+      <div class="route3" id="route3">
+        ${["读采购单","联系三家店","寻找对应商家","完成采购","核对回执","处理缺货"].map((x,i)=>`<div class="route-step" id="route3-${i+1}">${i+1}. ${x}</div>`).join("")}
+      </div>
+      <div class="route-note" id="note3" role="status" aria-live="polite">攻略已就位，点击上方按钮开始。</div>
+      <div class="goods3">
+        <div class="good3" id="good3-drink"><div class="icon">🧋</div><b>奶茶 3 杯</b><span class="good-status">等待处理</span></div>
+        <div class="good3" id="good3-pen"><div class="icon">✏️</div><b>黑笔 2 支</b><span class="good-status">等待处理</span></div>
+        <div class="good3" id="good3-poster"><div class="icon">🖨</div><b>A3 海报 2 份</b><span class="good-status">等待处理</span></div>
+        <div class="good3" id="good3-balloon"><div class="icon">🎈</div><b>气球 10 个</b><span class="good-status">等待处理</span></div>
+      </div>
+      <h2 style="font-size:22px;margin:14px 0 6px">🧾 回执墙</h2>
+      <div class="receipt-wall" id="receipts3"><span class="empty">还没有回执。</span></div>
+      <div id="r3end" aria-live="polite"></div>
+    </div>
+    <button class="btn ghost" id="home3" onclick="menu()">← 回首页</button>`;
+}
+
+function r3_route(step, note, warn = false) {
+  for (let i = 1; i <= 6; i++) {
+    const el = document.getElementById(`route3-${i}`);
+    if (!el) continue;
+    el.className = `route-step${i < step ? " done" : i === step ? " current" : ""}`;
+  }
+  const noteEl = document.getElementById("note3");
+  if (noteEl) { noteEl.className = `route-note${warn ? " warn" : ""}`; noteEl.textContent = note; }
+  beep(warn ? 220 : 520, .05, "triangle", .03);
+}
+
+function r3_good(id, state, text) {
+  const el = document.getElementById(`good3-${id}`);
+  if (!el) return;
+  el.className = `good3 ${state}`;
+  const status = el.querySelector(".good-status");
+  if (status) status.textContent = text;
+}
+
+function r3_receipt(title, body) {
+  const wall = document.getElementById("receipts3");
+  if (!wall) return;
+  const empty = wall.querySelector(".empty");
+  if (empty) empty.remove();
+  const rc = document.createElement("div");
+  rc.className = "rc";
+  rc.innerHTML = `<b>${title}</b>${body}`;
+  wall.appendChild(rc);
+  okS();
+}
+
+function revealR3Decision() {
+  const decision = document.getElementById("r3end");
+  if (decision) requestAnimationFrame(() => decision.scrollIntoView({ behavior: "smooth", block: "center" }));
+}
+
+async function r3_run() {
+  if (R3running) return;
+  R3running = true;
+  const runBtn = document.getElementById("run3"), homeBtn = document.getElementById("home3");
+  if (runBtn) { runBtn.disabled = true; runBtn.textContent = "攻略运行中…"; }
+  if (homeBtn) homeBtn.disabled = true;
+  r3_route(1, "正在读取采购单：共 4 项商品。");
+  await sleep(650);
+  r3_route(2, "正在用同一种接法联系茶饮店、文具仓和打印店。");
+  await sleep(700);
+  r3_route(3, "正在寻找每件商品对应的商家。");
+  r3_good("drink", "working", "已找到茶饮店");
+  r3_good("pen", "working", "已找到文具仓");
+  r3_good("poster", "working", "已找到打印店");
+  r3_good("balloon", "missing", "暂无商家");
+  await sleep(800);
+  r3_route(4, "已找到的三项商品，正在按采购单下单。");
+  r3_good("drink", "done", "已下单 ✓");
+  r3_receipt("🧋 奶茶回执", "3 杯 · 少糖");
+  await sleep(500);
+  r3_good("pen", "done", "已领取 ✓");
+  r3_receipt("✏️ 文具回执", "黑色记号笔 2 支");
+  await sleep(500);
+  r3_good("poster", "done", "已打印 ✓");
+  r3_receipt("🖨 打印回执", "A3 彩色海报 2 份");
+  await sleep(650);
+  r3_route(5, "核对完成：已下单的 3 项商品，回执全部齐了。");
+  await sleep(750);
+  r3_route(6, "气球 10 个找不到商家。攻略规定：缺货时必须停下来问人。", true);
+  R3running = false;
+  if (runBtn) runBtn.textContent = "攻略已跑到缺货处";
+  if (homeBtn) homeBtn.disabled = false;
+  document.getElementById("r3end").innerHTML = `
+    <div class="decision3">
+      <h3>🎈 气球没有对应商家，现在怎么做？</h3>
+      <div class="row">
+        <button class="btn" onclick="r3_end(1)">记录缺货，请老师决定</button>
+        <button class="btn ghost" onclick="r3_end(0)">不管规定，让它猜一家</button>
+      </div>
+    </div>`;
+  revealR3Decision();
+}
+async function r3_end(human) {
+  if (R3resolved) return;
+  document.querySelectorAll("#r3end button").forEach(b => b.disabled = true);
+  if (!human) {
+    buzz();
+    r3_route(6, "攻略拒绝了：「缺货必须问人」。不能自己猜一家商店。", true);
+    await sleep(600);
+    document.getElementById("r3end").innerHTML = `
+      <div class="decision3"><h3>🛡️ 攻略没有乱猜</h3><div class="talk">它停在了需要人做决定的地方。</div>
+      <button class="btn" onclick="r3_end(1)">记录缺货，请老师决定</button></div>`;
+    revealR3Decision();
+    return;
+  }
+  R3resolved = true;
+  S.r3.done = true;
+  okS();
+  r3_good("balloon", "held", "已记录，等人决定");
+  r3_receipt("🎈 缺货记录", "气球 10 个 · 请老师决定");
+  r3_route(7, "攻略执行完毕：能买的已完成，不能决定的已停下并记录。");
+  await sleep(500);
+  const card = app.querySelector(".card");
+  confetti(card, card.clientWidth / 2, 30, 30); winS();
+  document.getElementById("r3end").innerHTML = `
+    <div class="finish3">🎉 三项采购完成，一项缺货已交给人决定</div>
+    <div class="qcard" style="margin-top:12px">
+      再看一眼上面两个数字：它会做的事还是 <span>4 项</span>，能联系的商家还是 <span>3 家</span>——<b>一个都没变多</b>。<br>
+      变的只有一件事：这套「读清单 → 连接 → 匹配 → 下单 → 核对 → 缺货问人」的做法，被保存了下来，随叫随用。<br><br>
+      这套保存下来的固定打法，你觉得应该叫它什么？<br><br>停在这里，抬头。</div>`;
+  revealR3Decision();
+}
+
+menu();
+</script>
+</body>
+</html>
