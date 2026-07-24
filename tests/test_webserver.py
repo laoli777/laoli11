@@ -398,5 +398,353 @@ class TestStatic(WebServerTestBase):
         self.assertEqual(status, 404)
 
 
+# 《洛克王国》choice 模式下 12 名玩家与角色的固定对应关系：
+# sherry=预言家 robert=女巫 griffin=守卫 musashi=猎人(shoot) andrew=国王(票权1.5)
+# enzo/phantom/yasha=暗黑势力(enzo shoot) 其余为王国阵营平民
+LUOKE_CHARS = ["sherry", "robert", "griffin", "musashi", "andrew", "demo",
+               "amy", "vulcan", "enzo", "phantom", "yasha", "kap"]
+
+
+class TestNightWeb(WebServerTestBase):
+    """12 人阵营本《洛克王国》的夜晚机制 Web 端集成测试。"""
+
+    def setUp(self):
+        self.players = []
+        for i in range(12):
+            nick = self.unique_nick(f"夜玩家{i}")
+            token, pid = self.auth(nick)
+            self.players.append({"nick": nick, "token": token, "pid": pid})
+        self.host = self.players[0]
+        status, room = self.request("POST", "/api/rooms", {
+            "script_id": "luoke-wangguo", "assignment_mode": "choice",
+        }, token=self.host["token"])
+        self.assertEqual(status, 201, room)
+        self.code = room["code"]
+        for p in self.players[1:]:
+            status, _ = self.request("POST", f"/api/rooms/{self.code}/join",
+                                     token=p["token"])
+            self.assertEqual(status, 200)
+        for i, p in enumerate(self.players):
+            status, res = self.request("POST", f"/api/rooms/{self.code}/character",
+                                       {"character_id": LUOKE_CHARS[i]},
+                                       token=p["token"])
+            self.assertEqual(status, 200, res)
+        for p in self.players:
+            self.request("POST", f"/api/rooms/{self.code}/ready",
+                         {"ready": True}, token=p["token"])
+        status, res = self.request("POST", f"/api/rooms/{self.code}/start",
+                                   token=self.host["token"])
+        self.assertEqual(status, 200, res)
+        self.by_char = {LUOKE_CHARS[i]: self.players[i] for i in range(12)}
+
+    def state(self, player):
+        status, data = self.request("GET", f"/api/rooms/{self.code}/state",
+                                    token=player["token"])
+        self.assertEqual(status, 200, data)
+        return data
+
+    def seat_of(self, st, nick):
+        return next(s for s in st["seats"] if s["nickname"] == nick)
+
+    def advance_raw(self):
+        return self.request("POST", f"/api/rooms/{self.code}/advance",
+                            token=self.host["token"])
+
+    def advance(self):
+        status, data = self.advance_raw()
+        self.assertEqual(status, 200, data)
+        return data
+
+    def advance_until(self, phase, limit=40):
+        for _ in range(limit):
+            st = self.state(self.host)
+            if st["phase"] == phase:
+                return st
+            self.advance()
+        self.fail(f"未能推进到 {phase}")
+
+    def night_action(self, player, scene_id, **kw):
+        body = {"scene_id": scene_id}
+        body.update(kw)
+        return self.request("POST", f"/api/rooms/{self.code}/night/action",
+                            body, token=player["token"])
+
+    def current_scene(self):
+        return (self.state(self.host).get("night") or {}).get("scene")
+
+    def current_actors(self):
+        return [p for p in self.players
+                if (self.state(p).get("night") or {}).get("is_my_turn")]
+
+    def vote(self, player, suspect):
+        return self.request("POST", f"/api/rooms/{self.code}/vote",
+                            {"suspect": suspect}, token=player["token"])
+
+    def test_night_full_flow_privacy_exile_shoot(self):
+        p = self.by_char
+        self.advance_until("night")
+
+        # ---- 夜晚视图：公开信息与私密信息 ----
+        st = self.state(self.host)
+        n = st["night"]
+        self.assertTrue(st["night_enabled"])
+        self.assertTrue(st["faction_mode"])
+        self.assertEqual(n["night_no"], 1)
+        self.assertGreaterEqual(len(n["events"]), 1)  # 夜晚事件公告全员可见
+        # 阵营只告诉本人；队友名单仅暗黑势力成员可见
+        self.assertEqual(n["my_faction"], "王国阵营")
+        self.assertNotIn("faction_mates", n)
+        enzo_night = self.state(p["enzo"])["night"]
+        self.assertEqual(enzo_night["my_faction"], "暗黑势力")
+        self.assertEqual(sorted(enzo_night["faction_mates"]),
+                         sorted([p["enzo"]["nick"], p["phantom"]["nick"],
+                                 p["yasha"]["nick"]]))
+        # 药水余量只有女巫本人可见
+        self.assertNotIn("potions", self.state(p["kap"])["night"])
+        self.assertEqual(self.state(p["robert"])["night"].get("potions"),
+                         {"antidote": 1, "poison": 1})
+
+        # ---- 逐场景行动（守卫/预言家可能被事件封锁，循环自适应）----
+        inspected_msg = None
+        seen = set()
+        for _ in range(10):
+            scene = self.current_scene()
+            if scene is None:
+                break
+            sid = scene["id"]
+            seen.add(sid)
+            actors = self.current_actors()
+            self.assertTrue(actors, f"场景 {sid} 没有行动者")
+            if len(seen) == 1:
+                # 权限：非行动者 403、场景 id 错误 400、非房间成员 403
+                non_actor = next(pl for pl in self.players if pl not in actors)
+                status, res = self.night_action(non_actor, sid,
+                                                target=non_actor["nick"])
+                self.assertEqual(status, 403, res)
+                status, res = self.night_action(actors[0], "not-a-scene",
+                                                target="x")
+                self.assertEqual(status, 400, res)
+                outsider, _ = self.auth(self.unique_nick("夜路人"))
+                status, res = self.request(
+                    "POST", f"/api/rooms/{self.code}/night/action",
+                    {"scene_id": sid}, token=outsider)
+                self.assertEqual(status, 403, res)
+                # 行动者视图带 prompt 与 valid_targets；非行动者一律没有
+                st_a = self.state(actors[0])["night"]
+                self.assertIn("prompt", st_a["scene"])
+                self.assertIn("valid_targets", st_a)
+                st_o = self.state(non_actor)["night"]
+                self.assertNotIn("prompt", st_o["scene"])
+                self.assertNotIn("valid_targets", st_o)
+                self.assertFalse(st_o["is_my_turn"])
+            if sid == "guard":
+                status, res = self.night_action(p["griffin"], sid,
+                                                target=p["kap"]["nick"])
+                self.assertEqual(status, 200, res)
+                self.assertIn("守护", res["message"])
+            elif sid == "seer":
+                status, res = self.night_action(p["sherry"], sid,
+                                                target=p["enzo"]["nick"])
+                self.assertEqual(status, 200, res)
+                self.assertIn("暗黑势力", res["message"])  # 私密反馈只给本人
+                inspected_msg = res["message"]
+            elif sid == "witch":
+                status, res = self.night_action(p["robert"], sid, choice="none")
+                self.assertEqual(status, 200, res)
+            elif sid == "wolves":
+                # 狼人协商：任一存活狼都是行动者，任意一人提交即可
+                wolf_nicks = [pl["nick"] for pl in actors]
+                self.assertIn(p["enzo"]["nick"], wolf_nicks)
+                self.assertIn(p["phantom"]["nick"], wolf_nicks)
+                status, res = self.night_action(p["enzo"], sid,
+                                                target=p["demo"]["nick"])
+                self.assertEqual(status, 200, res)
+            else:
+                self.fail(f"未知场景 {sid}")
+        self.assertIn("wolves", seen)  # 狼人场景不会被事件封锁，一定出现
+
+        # ---- 天亮：死讯公布、出局标记、隐私复查 ----
+        st = self.state(self.host)
+        n = st["night"]
+        self.assertTrue(n["settled"])
+        self.assertTrue(any(p["demo"]["nick"] in line for line in n["report"]),
+                        n["report"])
+        self.assertFalse(self.seat_of(st, p["demo"]["nick"])["alive"])
+        if inspected_msg:
+            for pl in self.players:  # 查验结果不进任何人的 state
+                self.assertNotIn(
+                    "仅你可见", json.dumps(self.state(pl), ensure_ascii=False))
+        # 房主推进到天亮（第 2 轮搜证）
+        self.advance()
+        self.assertEqual(self.state(self.host)["phase"], "search")
+        # 出局玩家搜证被拒
+        status, _ = self.request("POST", f"/api/rooms/{self.code}/search",
+                                 {"location_id": "anywhere"},
+                                 token=p["demo"]["token"])
+        self.assertIn(status, (400, 409))
+        # 第 2 夜：出局玩家夜晚行动 → 403
+        self.advance_until("night")
+        scene = self.current_scene()
+        if scene is not None:
+            status, res = self.night_action(p["demo"], scene["id"],
+                                            target=p["kap"]["nick"])
+            self.assertEqual(status, 403, res)
+            self.assertIn("出局", res["error"])
+
+        # ---- 放逐投票：无需手法动机、票权生效、狼王带走 ----
+        self.advance_until("vote")
+        self.assertTrue(self.state(self.host)["faction_mode"])
+        for pl in self.players:
+            if pl["nick"] == p["demo"]["nick"]:
+                continue  # 已出局
+            status, res = self.vote(pl, "enzo")
+            self.assertEqual(status, 200, res)  # 空手投票（无手法动机）也受理
+        status, _ = self.vote(p["demo"], "enzo")  # 出局者投票被拒
+        self.assertIn(status, (400, 403, 409))
+        # 非房主结算放逐 → 403
+        status, _ = self.request("POST", f"/api/rooms/{self.code}/exile",
+                                 token=p["kap"]["token"])
+        self.assertEqual(status, 403)
+        # 房主结算：enzo 出局，等待发动「带走」
+        status, res = self.request("POST", f"/api/rooms/{self.code}/exile",
+                                   token=self.host["token"])
+        self.assertEqual(status, 200, res)
+        self.assertIn("放逐", res["message"])
+        self.assertIn(p["enzo"]["nick"], res["message"])
+        st = self.state(self.host)
+        self.assertFalse(self.seat_of(st, p["enzo"]["nick"])["alive"])
+        self.assertEqual(st["night"]["pending_shooter"], p["enzo"]["nick"])
+        self.assertTrue(self.state(p["enzo"])["night"]["can_shoot"])
+        self.assertFalse(st["night"]["can_shoot"])
+        # 「带走」未发动前房主无法推进
+        status, _ = self.advance_raw()
+        self.assertIn(status, (400, 409))
+        # 非本人抢跑 → 403；本人带走 amy
+        status, _ = self.request("POST", f"/api/rooms/{self.code}/night/shoot",
+                                 {"target": p["amy"]["nick"]},
+                                 token=p["yasha"]["token"])
+        self.assertEqual(status, 403)
+        status, res = self.request("POST", f"/api/rooms/{self.code}/night/shoot",
+                                   {"target": p["amy"]["nick"]},
+                                   token=p["enzo"]["token"])
+        self.assertEqual(status, 200, res)
+        self.assertIn("带走", res["message"])
+
+        # ---- 复盘：阵营胜负与全员阵营分布 ----
+        self.advance()
+        status, reveal = self.request("GET", f"/api/rooms/{self.code}/reveal",
+                                      token=p["kap"]["token"])
+        self.assertEqual(status, 200, reveal)
+        self.assertIn("night", reveal)
+        self.assertEqual(reveal["night"]["factions"]["enzo"], "暗黑势力")
+        self.assertIn("王国阵营", reveal["night"]["winners"])
+        self.assertTrue(reveal["night"]["win_reason"])
+        rows = {r["nickname"]: r for r in reveal["results"]}
+        self.assertEqual(rows[p["enzo"]["nick"]]["faction_name"], "暗黑势力")
+        self.assertFalse(rows[p["enzo"]["nick"]]["alive"])
+
+    def test_exile_tie_no_death(self):
+        """放逐平票：无人出局。"""
+        self.advance_until("vote")
+        for pl, target in [(self.players[0], "demo"), (self.players[1], "demo"),
+                           (self.players[2], "amy"), (self.players[3], "amy")]:
+            status, res = self.vote(pl, target)
+            self.assertEqual(status, 200, res)
+        status, res = self.request("POST", f"/api/rooms/{self.code}/exile",
+                                   token=self.host["token"])
+        self.assertEqual(status, 200, res)
+        self.assertIn("平票", res["message"])
+        st = self.state(self.host)
+        self.assertTrue(self.seat_of(st, self.by_char["demo"]["nick"])["alive"])
+        self.assertTrue(self.seat_of(st, self.by_char["amy"]["nick"])["alive"])
+
+    def test_exile_vote_weight(self):
+        """国王票权 1.5：2.5 票 vs 2.0 票，权重决定放逐结果。"""
+        self.advance_until("vote")
+        for pl, target in [(self.by_char["andrew"], "demo"),  # 国王 1.5
+                           (self.by_char["sherry"], "demo"),  # 1.0 → 计 2.5
+                           (self.by_char["robert"], "amy"),
+                           (self.by_char["griffin"], "amy")]:  # → 计 2.0
+            status, res = self.vote(pl, target)
+            self.assertEqual(status, 200, res)
+        status, res = self.request("POST", f"/api/rooms/{self.code}/exile",
+                                   token=self.host["token"])
+        self.assertEqual(status, 200, res)
+        self.assertIn("放逐", res["message"])
+        self.assertNotIn("平票", res["message"])
+        self.assertIn(self.by_char["demo"]["nick"], res["message"])
+        st = self.state(self.host)
+        self.assertFalse(self.seat_of(st, self.by_char["demo"]["nick"])["alive"])
+        self.assertTrue(self.seat_of(st, self.by_char["amy"]["nick"])["alive"])
+
+
+class TestEventNightOldScript(WebServerTestBase):
+    """旧剧本（无场景行动的事件型夜晚）：展示事件后房主直接推进。"""
+
+    def setUp(self):
+        self.players = []
+        for i in range(5):
+            nick = self.unique_nick(f"旧夜玩家{i}")
+            token, pid = self.auth(nick)
+            self.players.append({"nick": nick, "token": token, "pid": pid})
+        self.host = self.players[0]
+        status, room = self.request("POST", "/api/rooms", {
+            "script_id": "wusuo-shanzhuang", "assignment_mode": "random",
+        }, token=self.host["token"])
+        self.assertEqual(status, 201, room)
+        self.code = room["code"]
+        for p in self.players[1:]:
+            self.request("POST", f"/api/rooms/{self.code}/join", token=p["token"])
+        for p in self.players:
+            self.request("POST", f"/api/rooms/{self.code}/ready",
+                         {"ready": True}, token=p["token"])
+        status, res = self.request("POST", f"/api/rooms/{self.code}/start",
+                                   token=self.host["token"])
+        self.assertEqual(status, 200, res)
+
+    def state(self, player):
+        status, data = self.request("GET", f"/api/rooms/{self.code}/state",
+                                    token=player["token"])
+        self.assertEqual(status, 200, data)
+        return data
+
+    def advance_until(self, phase, limit=30):
+        for _ in range(limit):
+            st = self.state(self.host)
+            if st["phase"] == phase:
+                return st
+            status, data = self.request("POST", f"/api/rooms/{self.code}/advance",
+                                        token=self.host["token"])
+            self.assertEqual(status, 200, data)
+        self.fail(f"未能推进到 {phase}")
+
+    def test_event_only_night_passthrough(self):
+        st = self.advance_until("night")
+        # 事件型夜晚：无场景行动，直接结算，展示事件文本
+        self.assertTrue(st["night_enabled"])
+        self.assertFalse(st["faction_mode"])
+        n = st["night"]
+        self.assertTrue(n["settled"])
+        self.assertIsNone(n.get("scene"))
+        self.assertGreaterEqual(len(n["events"]), 1)
+        # 夜晚行动端点：没有可行动场景 → 409
+        status, res = self.request("POST", f"/api/rooms/{self.code}/night/action",
+                                   {"scene_id": "guard"}, token=self.host["token"])
+        self.assertEqual(status, 409, res)
+        # 房主直接推进到下一轮搜证
+        status, data = self.request("POST", f"/api/rooms/{self.code}/advance",
+                                    token=self.host["token"])
+        self.assertEqual(status, 200, data)
+        st = self.state(self.host)
+        self.assertEqual(st["phase"], "search")
+        self.assertEqual(st["round"], 2)
+        # 非阵营模式：投票仍强制要求手法与动机
+        self.advance_until("vote")
+        status, res = self.request("POST", f"/api/rooms/{self.code}/vote",
+                                   {"suspect": "gu-mingqian"},
+                                   token=self.host["token"])
+        self.assertEqual(status, 400, res)
+
+
 if __name__ == "__main__":
     unittest.main()

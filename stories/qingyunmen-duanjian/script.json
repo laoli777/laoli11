@@ -212,6 +212,38 @@
     "discussion_after_search": true,
     "vote_requires_method_and_motive": true
   },
+  "night": {
+    "events": [
+      {
+        "id": "night-lantern",
+        "name": "巡夜弟子的灯笼",
+        "weight": 1,
+        "description": "巡夜弟子提着灯笼查房，灯影一晃，照亮了白日里被众人错过的一处痕迹。",
+        "effect": { "type": "reveal_clue" }
+      },
+      {
+        "id": "mountain-wind",
+        "name": "山风穿堂",
+        "weight": 2,
+        "description": "夜半山风穿堂而过，檐角铁马叮当作响，众人睡得并不安稳。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "sword-hum",
+        "name": "夜半剑鸣",
+        "weight": 1,
+        "description": "断剑在夜里发出一声几不可闻的低鸣，像是还在替旧主喊冤。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "morning-bell",
+        "name": "晨钟早课",
+        "weight": 1,
+        "description": "青云门的晨钟敲得比平日更早，众人索性起身，把各自的发现又理了一遍。",
+        "effect": { "type": "extra_search", "count": 1, "target": "all" }
+      }
+    ]
+  },
   "truth": {
     "murderer": "mo-huaigu",
     "method": "连续数日在掌门闭关所用安神香中掺入以药圃'醉仙草'提炼的软筋散，使顾长风练功时气血逆行、浑身无力；昨夜亥时提灯入静室，以掌门佩剑刺穿其心脏，再调整剑柄与血手印角度，伪造走火入魔自裁的假象",

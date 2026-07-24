@@ -1,3 +1,24 @@
 __pycache__/
 *.pyc
 data/
+
+# Logs
+*.log
+
+# Screenshots & generated assets
+screenshots/
+
+# Browser user data (Playwright/Edge profiles)
+detective3d/
+
+# Temporary / test artifacts
+play_game.py
+web_smoke_test.py
+shot_ui.py
+shot_ui_v3.py
+shot_ui_v4.py
+webserver/static/assets/
+
+# OS files
+.DS_Store
+Thumbs.db

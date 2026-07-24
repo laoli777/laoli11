@@ -9,6 +9,10 @@
 隐私红线（务必保持）：任何响应都不得包含 truth 字段、其他角色的
 private_script / secrets / goals / is_murderer。所有角色序列化必须
 经过 _public_character / _private_character 两个白名单函数。
+
+夜晚机制的额外红线：场景可行动名单不外发；prompt 只给当前行动者；
+阵营只告诉本人；同阵营队友名单仅「集体行动阵营」（如暗黑势力）成员可见；
+药水余量只给用药者本人；查验结果只在行动响应里返回，绝不进入 state。
 """
 from __future__ import annotations
 
@@ -37,7 +41,7 @@ from .sessions import SessionStore
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-ROOM_CODE_RE = re.compile(r"^/api/rooms/([A-Za-z0-9]{6})(?:/([a-z_]+))?/?$")
+ROOM_CODE_RE = re.compile(r"^/api/rooms/([A-Za-z0-9]{6})(?:/([a-z_]+(?:/[a-z_]+)?))?/?$")
 
 
 def lan_ip() -> str:
@@ -174,6 +178,59 @@ def room_summary_json(room: Room) -> dict:
     }
 
 
+def _night_view(room: Room, viewer: PlayerAccount, engine, me_player) -> dict:
+    """按 viewer 裁剪的夜晚信息（隐私规则见模块 docstring）。"""
+    script = room.script
+    night_cfg = script.night
+    ns = engine.state.night
+    view: dict = {
+        "night_no": ns.night_no,
+        # 事件公告只在夜晚阶段展示；死讯/放逐公告（report）公开可查
+        "events": (engine.night_event_report()
+                   if engine.state.phase == Phase.NIGHT else []),
+        "report": engine.night_report(),
+        "settled": ns.settled,
+        "pending_shooter": engine.pending_shooter(),
+    }
+    view["can_shoot"] = view["pending_shooter"] == viewer.nickname
+    if view["can_shoot"]:
+        view["shoot_targets"] = [p.name for p in engine.alive_players()]
+
+    my_char = script.find_character(me_player.character_id)
+    if engine.faction_mode:
+        if my_char.faction:
+            view["my_faction"] = night_cfg.factions[my_char.faction].name
+        view["my_vote_weight"] = my_char.vote_weight
+        # 只有「集体行动阵营」（actor_faction 场景，如暗黑势力）的成员互见彼此
+        if my_char.faction and any(
+                s.actor_faction == my_char.faction for s in night_cfg.scenes):
+            view["faction_mates"] = [
+                p.name for p in engine.state.players
+                if script.find_character(p.character_id).faction == my_char.faction
+            ]
+    # 用药者随时可见自己的药水余量（其他人一律看不到）
+    if my_char.night_role and any(
+            s.action == "potion" and s.actor_role == my_char.night_role
+            for s in night_cfg.scenes):
+        view["potions"] = dict(ns.potions_left)
+
+    if engine.state.phase == Phase.NIGHT and not ns.settled:
+        info = engine.current_night_scene()
+        if info is not None:
+            scene = info.scene
+            entry = {"id": scene.id, "name": scene.name, "action": scene.action}
+            view["scene"] = entry
+            is_my_turn = me_player.alive and viewer.nickname in info.actors
+            view["is_my_turn"] = is_my_turn
+            if is_my_turn:
+                entry["prompt"] = info.prompt  # prompt 只给行动者本人
+                view["valid_targets"] = engine.valid_targets(
+                    viewer.nickname, scene.id)
+    if engine.state.phase == Phase.VOTE and engine.faction_mode:
+        view["exile_resolved"] = ns.exile_resolved
+    return view
+
+
 def build_state(room: Room, viewer: PlayerAccount) -> dict:
     """按 viewer 裁剪的房间状态。隐私规则见模块 docstring。"""
     script = room.script
@@ -221,6 +278,11 @@ def build_state(room: Room, viewer: PlayerAccount) -> dict:
             "is_me": s.player_id == viewer.player_id,
             "character": None,
         }
+        if started:
+            # 存活/出局状态全员可见
+            ep = next((p for p in engine.state.players
+                       if p.name == s.nickname), None)
+            entry["alive"] = ep.alive if ep is not None else True
         if s.character_id:
             char = script.find_character(s.character_id)
             if char is not None:
@@ -285,6 +347,13 @@ def build_state(room: Room, viewer: PlayerAccount) -> dict:
     total = len(engine.state.players)
     submitted = sum(1 for p in engine.state.players if p.vote is not None)
     state["votes"] = {"submitted": submitted, "total": total}
+
+    # ---- 夜晚机制（未配置 night 的剧本行为与旧版完全一致）----
+    state["me"]["alive"] = me_player.alive
+    state["night_enabled"] = engine.night_enabled
+    state["faction_mode"] = engine.faction_mode
+    if engine.night_enabled:
+        state["night"] = _night_view(room, viewer, engine, me_player)
     return state
 
 
@@ -314,12 +383,13 @@ def build_reveal(room: Room, viewer: PlayerAccount) -> dict:
             "character_id": char.id,
             "character_name": char.name,
             "was_murderer": char.is_murderer,
+            "alive": p.alive,
             "score": reveal.scores.get(p.name, 0),
             "hits": list(hits),
             "vote": vote,
         })
     results.sort(key=lambda r: -r["score"])
-    return {
+    data = {
         "truth": {
             "murderer_id": truth.murderer,
             "murderer_name": murderer.name,
@@ -334,6 +404,16 @@ def build_reveal(room: Room, viewer: PlayerAccount) -> dict:
         "results": results,
         "me_stats": stats_json(viewer),
     }
+    # 阵营夜晚模式：复盘时公布胜负与全员阵营分布
+    if engine.faction_mode and engine.state.night is not None:
+        data["night"] = {
+            "winners": reveal.night_winners,
+            "win_reason": reveal.night_win_reason,
+            "factions": reveal.night_factions,
+        }
+        for row in results:
+            row["faction_name"] = reveal.night_factions.get(row["character_id"])
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -648,6 +728,14 @@ def _make_handler(app: WebApp):
                 self._send_json({"ok": True, "entry": entry})
             elif action == "vote":
                 self._api_vote(code, account)
+            elif action == "night/action":
+                self._api_night_action(code, account)
+            elif action == "night/skip":
+                self._api_night_skip(code, account)
+            elif action == "night/shoot":
+                self._api_night_shoot(code, account)
+            elif action == "exile":
+                self._api_exile(code, account)
             elif action == "reveal" and method == "GET":
                 self._api_reveal(code, account)
             elif action == "restart":
@@ -712,5 +800,80 @@ def _make_handler(app: WebApp):
                 # 首次调用自动结算战绩
                 app.rooms.finish_game(code, app.store)
             self._send_json(build_reveal(room, account))
+
+        # ---------------- 夜晚机制 ----------------
+
+        def _night_room(self, code, account) -> Room:
+            """夜晚端点公共校验：房间存在、本人在房内、已开局。"""
+            room = app.rooms.get_room(code)
+            if room.seat_of(account.player_id) is None:
+                raise RoomError("你不在这个房间里")
+            if room.engine is None:
+                raise RoomError("尚未开局，不能进行夜晚行动")
+            return room
+
+        def _check_night_actor(self, room, account, scene_id: str):
+            """校验当前正轮到该玩家在 scene_id 场景行动（出局/非行动者 403）。"""
+            engine = room.engine
+            info = engine.current_night_scene()
+            if info is None:
+                raise ApiError(409, "当前没有可行动的夜晚场景")
+            if scene_id != info.scene.id:
+                raise ApiError(
+                    400, f"当前进行的是「{info.scene.name}」（{info.scene.id}）")
+            me = engine.get_player(account.nickname)
+            if not me.alive:
+                raise ApiError(403, "你已经出局，不能行动")
+            if account.nickname not in info.actors:
+                raise ApiError(403, "现在不是你的行动时间，请闭眼等待")
+            return engine, info
+
+        def _api_night_action(self, code, account) -> None:
+            room = self._night_room(code, account)
+            body = self._read_body()
+            scene_id = str(body.get("scene_id", "")).strip()
+            engine, _ = self._check_night_actor(room, account, scene_id)
+            target = body.get("target")
+            choice = body.get("choice")
+            msg = engine.submit_night_action(
+                account.nickname, scene_id,
+                target=str(target).strip() if target is not None else None,
+                choice=str(choice).strip() if choice is not None else None,
+            )
+            # message 可能含查验结果等私密反馈，只返回给行动者本人
+            self._send_json({"ok": True, "message": msg})
+
+        def _api_night_skip(self, code, account) -> None:
+            room = self._night_room(code, account)
+            body = self._read_body()
+            scene_id = str(body.get("scene_id", "")).strip()
+            engine, _ = self._check_night_actor(room, account, scene_id)
+            msg = engine.skip_night_scene(scene_id)
+            self._send_json({"ok": True, "message": msg})
+
+        def _api_night_shoot(self, code, account) -> None:
+            room = self._night_room(code, account)
+            engine = room.engine
+            shooter = engine.pending_shooter()
+            if shooter is None:
+                raise ApiError(409, "当前没有待发动的「带走」技能")
+            if shooter != account.nickname:
+                raise ApiError(403, f"现在轮到 {shooter} 发动技能")
+            body = self._read_body()
+            msg = engine.submit_death_shot(
+                account.nickname, str(body.get("target", "")).strip())
+            self._send_json({"ok": True, "message": msg})
+
+        def _api_exile(self, code, account) -> None:
+            """房主结算放逐投票（阵营模式 VOTE 阶段；沿用房主即 DM 模式）。"""
+            room = app.rooms.get_room(code)
+            if room.seat_of(account.player_id) is None:
+                raise RoomError("你不在这个房间里")
+            if room.host_id != account.player_id:
+                raise RoomError("只有房主可以结算放逐投票")
+            if room.engine is None:
+                raise RoomError("尚未开局，不能结算放逐投票")
+            msg = room.engine.resolve_exile()
+            self._send_json({"ok": True, "message": msg})
 
     return Handler

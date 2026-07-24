@@ -14,7 +14,12 @@ from typing import Optional
 class Phase(Enum):
     """游戏阶段状态机。
 
+    普通剧本：
     LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS) × search_rounds
+    → VOTE → REVEAL → END
+
+    配置了 night 的剧本在每轮 DISCUSS 之后（最后一轮除外）插入 NIGHT：
+    LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS → NIGHT) × N
     → VOTE → REVEAL → END
     """
 
@@ -23,6 +28,7 @@ class Phase(Enum):
     SELF_INTRO = "self_intro"
     SEARCH = "search"
     DISCUSS = "discuss"
+    NIGHT = "night"
     VOTE = "vote"
     REVEAL = "reveal"
     END = "end"
@@ -35,6 +41,7 @@ PHASE_NAMES = {
     Phase.SELF_INTRO: "自我介绍",
     Phase.SEARCH: "搜证",
     Phase.DISCUSS: "讨论",
+    Phase.NIGHT: "夜晚",
     Phase.VOTE: "投票",
     Phase.REVEAL: "复盘",
     Phase.END: "结束",
@@ -79,6 +86,11 @@ class Character:
     secrets: list[str]
     goals: list[str]
     is_murderer: bool
+    # ---- 夜晚机制（可选，需剧本配置 night）----
+    faction: Optional[str] = None  # 阵营 id（引用 night.factions）
+    night_role: Optional[str] = None  # 夜晚身份（引用 night.scenes 的 actor_role）
+    vote_weight: float = 1.0  # 放逐投票权重（如警长 1.5）
+    on_death: Optional[str] = None  # 被淘汰时触发的技能，目前支持 "shoot"（带走一人）
 
 
 @dataclass
@@ -123,6 +135,53 @@ class Rules:
     vote_requires_method_and_motive: bool = True
 
 
+# ---------------------------------------------------------------------------
+# 夜晚机制（剧本顶层可选 night 字段）
+# ---------------------------------------------------------------------------
+
+@dataclass
+class NightFaction:
+    """夜晚阵营。"""
+
+    id: str
+    name: str
+    win: str  # "eliminate:<faction_id>" / "massacre" / "survive"
+
+
+@dataclass
+class NightScene:
+    """夜晚子阶段（一个行动场景，夜晚按 scenes 顺序逐个进行）。"""
+
+    id: str
+    name: str
+    action: str  # protect / inspect / potion / kill
+    actor_role: Optional[str] = None  # 由拥有该 night_role 的角色扮演者行动
+    actor_faction: Optional[str] = None  # 由该阵营的存活成员协商行动
+    prompt: str = ""  # 行动提示语
+    params: dict = field(default_factory=dict)  # 行动参数（见 docs/script-format.md）
+
+
+@dataclass
+class NightEvent:
+    """夜晚随机事件（每夜开始时按 weight 随机触发一个）。"""
+
+    id: str
+    name: str
+    description: str = ""
+    weight: int = 1
+    trigger: str = "night"  # night / none
+    effect: dict = field(default_factory=dict)  # {"type": ...}
+
+
+@dataclass
+class NightConfig:
+    """剧本的夜晚配置（顶层 night 字段，整体可选）。"""
+
+    factions: dict[str, NightFaction] = field(default_factory=dict)
+    scenes: list[NightScene] = field(default_factory=list)
+    events: list[NightEvent] = field(default_factory=list)
+
+
 @dataclass
 class Truth:
     """真相（仅主持人/引擎可见，绝不向玩家泄露）。"""
@@ -146,6 +205,7 @@ class Script:
     timeline: list[TimelineEvent]
     rules: Rules
     truth: Truth
+    night: Optional[NightConfig] = None  # 夜晚机制配置（缺省时行为与旧版完全一致）
 
     def find_character(self, ref: str) -> Optional[Character]:
         """按 id 或姓名查找角色。"""
@@ -187,6 +247,53 @@ class PlayerState:
     discovered_clues: list[str] = field(default_factory=list)  # 已发现的 clue id
     searches_left: int = 0  # 本轮剩余搜证行动点
     vote: Optional[Vote] = None
+    alive: bool = True  # 夜晚/放逐出局后为 False（未开启夜晚机制的剧本恒为 True）
+
+
+@dataclass
+class NightAction:
+    """一次已提交的夜晚行动。"""
+
+    scene_id: str
+    actor: str  # 行动玩家名
+    target: Optional[str] = None  # 目标角色 id
+    choice: Optional[str] = None  # potion 场景：antidote / poison / both / none
+
+
+@dataclass
+class NightState:
+    """夜晚机制的运行状态（引擎内部；公开信息一律经 report 公布）。"""
+
+    night_no: int = 0  # 当前是第几夜（从 1 起）
+    scene_index: int = 0  # 当夜进行到的场景下标
+    settled: bool = True  # 当夜是否已结算
+    actions: list[NightAction] = field(default_factory=list)  # 当夜已提交的行动
+    protected: set[str] = field(default_factory=set)  # 当夜被守护的角色 id
+    protected_by: dict[str, str] = field(default_factory=dict)  # protect 场景 id → 当夜守护目标
+    killed: Optional[str] = None  # 当夜被刀的角色 id
+    poisoned: Optional[str] = None  # 当夜被毒的角色 id
+    antidote_tonight: bool = False  # 女巫当夜是否声明使用解药
+    potions_left: dict[str, int] = field(default_factory=dict)  # {"antidote": n, "poison": n}
+    last_protect: dict[str, str] = field(default_factory=dict)  # protect 场景 id → 上一夜守护目标
+    blocked_scenes: list[str] = field(default_factory=list)  # 当夜被事件封锁的场景 id
+    extra_searches: dict[str, int] = field(default_factory=dict)  # 玩家名 → 次日额外行动点
+    pending_shooters: list[str] = field(default_factory=list)  # 待发动「带走」技能的玩家名
+    initial_counts: dict[str, int] = field(default_factory=dict)  # 开局各阵营的玩家数
+    winners: list[str] = field(default_factory=list)  # 已获胜的阵营 id
+    win_reason: str = ""  # 胜负判定说明（向全员公布）
+    finalized: bool = False  # 复盘时是否已做终局结算
+    exile_resolved: bool = False  # 放逐投票是否已结算
+    event_report: list[str] = field(default_factory=list)  # 当夜事件公告（公开）
+    report: list[str] = field(default_factory=list)  # 夜晚/放逐结算公告（公开）
+
+
+@dataclass
+class NightSceneInfo:
+    """当前夜晚场景的可行动信息（返回给主持人/界面）。"""
+
+    scene: NightScene
+    actors: list[str]  # 可行动的玩家名（已按存活与身份过滤）
+    prompt: str  # 行动提示语
 
 
 @dataclass
@@ -199,6 +306,7 @@ class GameState:
     found_clue_ids: set[str] = field(default_factory=set)  # 全场已被发现的线索
     scores: dict[str, int] = field(default_factory=dict)  # 复盘阶段计分
     vote_hits: dict[str, tuple[bool, bool, bool]] = field(default_factory=dict)
+    night: Optional[NightState] = None  # 夜晚机制运行状态（剧本未配置 night 时为 None）
 
 
 @dataclass
@@ -214,9 +322,13 @@ class SearchResult:
 
 @dataclass
 class RevealResult:
-    """复盘结果：真相 + 各玩家得分。"""
+    """复盘结果：真相 + 各玩家得分（+ 阵营夜晚模式的胜负）。"""
 
     truth: Truth
     scores: dict[str, int]  # 玩家名 → 得分（满分 3）
     vote_hits: dict[str, tuple[bool, bool, bool]]  # 玩家名 → (凶手✓, 手法✓, 动机✓)
     key_evidence: list[Clue]  # 关键证据链对应的线索对象
+    # ---- 阵营夜晚模式（未开启时为空）----
+    night_winners: list[str] = field(default_factory=list)  # 获胜阵营名
+    night_win_reason: str = ""  # 胜负判定说明
+    night_factions: dict[str, str] = field(default_factory=dict)  # 角色 id → 阵营名

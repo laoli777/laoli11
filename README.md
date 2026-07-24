@@ -8,6 +8,7 @@ jubensha 把一场剧本杀拆成三件事：剧本即数据（一个 JSON 文�
 
 - **剧本即 JSON**——剧本只是一个 `script.json` 数据文件，附带 JSON Schema 与手写校验器，报错信息全中文、指哪打哪，写作门槛极低。
 - **引擎驱动阶段流转**——`LOBBY → INTRO → SELF_INTRO → (SEARCH → DISCUSS) × N → VOTE → REVEAL → END` 状态机、搜证行动点、轮次门控、投票计分全部由引擎裁决，任何人（包括 AI）都无法绕过规则。
+- **剧本可自定义的夜晚机制**——剧本可通过可选的 `night` 字段声明阵营（eliminate/massacre/survive 三种胜利条件）、夜晚场景（守卫守护/预言家查验/女巫用药/狼人行动）与按权重建模的随机夜间事件（送行动点/封锁场景/公开线索/纯氛围）。阵营本流程变为 `(SEARCH → DISCUSS → NIGHT) × N`，投票变为带票权的放逐投票；传统推理本也可只配夜间事件做轻量夜晚，互不干扰。
 - **Hermes 技能包让 AI 当主持人**——`skills/jubensha-dm` 是一个标准 Hermes Skill，复制到 `~/.hermes/skills/` 即可让 Hermes Agent 扮演主持人和 NPC。
 - **玩家系统与房间大厅**——注册账户、战绩持久化（投凶正确率/综合正确率/最佳得分）、6 位房间码建房、三种角色分配模式（随机/自选/房主指派），本机热座（`python -m engine.lobby`）或 Hermes 联机都能用。
 - **Web 房间服务器**——`python -m webserver` 一键启动，同一 Wi-Fi 下手机浏览器即开即玩：移动优先暗色界面、按玩家裁剪的隐私视图、房主兼任 DM 推进阶段、复盘自动结算战绩。
@@ -80,9 +81,11 @@ jubensha/
 │   ├── wusuo-shanzhuang/       # 《雾锁山庄》（5 人本 · 中等）
 │   ├── qingyunmen-duanjian/    # 《青云门·断剑》（4 人本 · 简单）
 │   ├── wuye-zhibojian/         # 《午夜直播间》（5 人本 · 中等）
-│   └── xinyue-lieche/          # 《新月号列车》（6 人本 · 困难）
+│   ├── xinyue-lieche/          # 《新月号列车》（6 人本 · 困难）
+│   └── luoke-wangguo/          # 《洛克王国：圣石之夜》（12–17 人阵营本 · 困难）
 └── tests/
     ├── test_engine.py          # 引擎与剧本测试（标准库 unittest）
+    ├── test_night_mode.py      # 夜晚机制测试（阵营/场景/事件/放逐/胜负）
     ├── test_player_system.py   # 玩家系统测试
     ├── test_webserver.py       # Web 服务器测试（http.client）
     └── test_all_stories.py     # 剧本库全量校验（每个剧本自动跑完一局）
@@ -90,7 +93,7 @@ jubensha/
 
 ## 剧本库
 
-仓库自带四个原创剧本，人数、风格、难度成梯度，全部经过引擎自动化整局验证：
+仓库自带五个原创剧本，人数、风格、难度成梯度，全部经过引擎自动化整局验证：
 
 | 剧本 | 人数 | 难度 | 时长 | 一句话简介（无剧透） |
 |---|---|---|---|---|
@@ -98,12 +101,13 @@ jubensha/
 | 《雾锁山庄》 | 5 | 中等 | 约 120 分钟 | 民国风山庄主人深夜"病逝"，一杯安神药酒暗藏杀机。 |
 | 《午夜直播间》 | 5 | 中等 | 约 100 分钟 | 顶流女主播在百万观众面前倒下，现代职场的爱恨与算计。 |
 | 《新月号列车》 | 6 | 困难 | 约 150 分钟 | 豪华列车密室杀人：门自内反锁，凶手如何凭空消失？ |
+| 《洛克王国：圣石之夜》 | 12–17 | 困难 | 约 150 分钟 | 阵营对抗：护卫长死于钟楼密室，圣石失窃，暗黑势力潜伏在众人之中（完整狼人杀式夜晚机制）。 |
 
-每个剧本目录下都有无剧透的 `README.md` 和带剧透警告的主持提示。四个剧本均附带 AI 生成的氛围 BGM（约 22 秒无缝循环），Web 游戏页右上角有 🎵 开关。
+每个剧本目录下都有无剧透的 `README.md` 和带剧透警告的主持提示。所有剧本都配置了贴合自身场景的夜晚（阵营本为完整狼人杀流程，推理本为轻量夜间事件）；前四个剧本附带 AI 生成的氛围 BGM（约 22 秒无缝循环），Web 游戏页右上角有 🎵 开关。
 
 ## 剧本格式简介
 
-一个剧本就是一个 `script.json`：`meta`（元信息）、`victim`（死者）、`characters`（角色，含公开介绍与私密剧本）、`locations`（可搜证地点）、`clues`（线索，含出现轮次与是否关键证据）、`timeline`（时间线）、`rules`（搜证轮数等规则）、`truth`（真相，仅主持人可见）。
+一个剧本就是一个 `script.json`：`meta`（元信息）、`victim`（死者）、`characters`（角色，含公开介绍与私密剧本）、`locations`（可搜证地点）、`clues`（线索，含出现轮次与是否关键证据）、`timeline`（时间线）、`rules`（搜证轮数等规则）、`truth`（真相，仅主持人可见）、`night`（可选：夜晚机制——阵营/夜晚场景/随机事件）。
 
 完整字段说明见 [docs/script-format.md](docs/script-format.md)；机器可读的 Schema 见 [schema/script.schema.json](schema/script.schema.json)；想写自己的剧本，先读 [docs/writing-guide.md](docs/writing-guide.md)。
 

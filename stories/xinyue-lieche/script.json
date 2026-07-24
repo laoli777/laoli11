@@ -293,6 +293,38 @@
     "discussion_after_search": true,
     "vote_requires_method_and_motive": true
   },
+  "night": {
+    "events": [
+      {
+        "id": "tunnel",
+        "name": "列车过隧道",
+        "weight": 2,
+        "description": "午夜列车钻进一条长隧道，车窗外漆黑一片，车厢里只剩车轮与铁轨的撞击声。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "midnight-coffee",
+        "name": "餐车的午夜咖啡",
+        "weight": 1,
+        "description": "餐车服务员半夜煮了一壶咖啡，一位睡不着的乘客边喝边把白天的疑点又过了一遍。",
+        "effect": { "type": "extra_search", "count": 1, "target": "random" }
+      },
+      {
+        "id": "corridor-shadow",
+        "name": "包厢走廊的脚步",
+        "weight": 1,
+        "description": "有人夜里听见包厢走廊有极轻的脚步声，推门查看时只在地上发现了一点异样。",
+        "effect": { "type": "reveal_clue" }
+      },
+      {
+        "id": "whistle",
+        "name": "汽笛长鸣",
+        "weight": 1,
+        "description": "凌晨列车汽笛长鸣了一声，惊醒了半个车厢的人，窗外只有无边的夜色。",
+        "effect": { "type": "nothing" }
+      }
+    ]
+  },
   "truth": {
     "murderer": "gu-weijun",
     "method": "22:00借例行查体之机，在死者腋下隐蔽处注射过量胰岛素，致其低血糖昏迷死亡（体征极似心脏病猝发）；待其昏迷后，用事先准备的细线拴住门栓，退到门外拉线使门栓落下反锁，再将线从门缝抽出，伪造密室",

@@ -13,6 +13,11 @@ const S = {
   lastStateStr: "",    // 用于 diff 防闪烁
   revealCache: null,   // 复盘数据（按 code+status 缓存）
   voted: false,
+  lastPhase: null,   // 上一次渲染的阶段（夜晚 3D 过渡只在切入时播一次）
+  nightSceneId: null,  // 夜晚 UI 当前场景（变化时重置选择）
+  nightChoice: null,   // 女巫用药选择
+  nightTarget: null,   // 夜晚/毒药目标
+  dawnDismissed: "",   // 已关闭的天亮公告 key
 };
 
 /* ---------------- 基础 ---------------- */
@@ -51,6 +56,16 @@ function esc(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+/* 剧本专属主题：进入房间/游戏/复盘页时切换 body theme-<剧本id>，回大厅恢复默认 */
+function setTheme(scriptId) {
+  const sid = scriptId || "luoke-wangguo";
+  const toRemove = [];
+  document.body.classList.forEach((c) => { if (c.startsWith("theme-")) toRemove.push(c); });
+  toRemove.forEach((c) => document.body.classList.remove(c));
+  document.body.classList.add("theme-" + sid);
+  if (window.avatarSetScript) avatarSetScript(sid);
 }
 
 /* ---------------- 剧本 BGM ---------------- */
@@ -172,6 +187,10 @@ function renderStats(stats, el) {
 
 async function enterLobby() {
   S.code = null; S.roomState = null; S.lastStateStr = ""; S.revealCache = null; S.voted = false;
+  S.nightSceneId = null; S.nightChoice = null; S.nightTarget = null; S.dawnDismissed = "";
+  S.lastPhase = null;
+  document.body.classList.remove("night-mode");
+  setTheme("luoke-wangguo");   // 大厅/登录用默认洛克主题
   stopBgm();
   $("btn-bgm").classList.add("hidden");
   $("whoami").textContent = S.me ? S.me.nickname : "";
@@ -251,6 +270,8 @@ setInterval(() => { if (S.code) pollNow(); }, 2000);
 
 function renderRoom(st) {
   show("view-room");
+  document.body.classList.remove("night-mode");
+  setTheme(st.script_id);
   setupBgm(st);
   $("room-code").textContent = st.code;
   $("room-meta").textContent =
@@ -265,7 +286,7 @@ function renderRoom(st) {
     ].filter(Boolean).join(" · ");
     const kick = (st.me.is_host && !s.is_me)
       ? `<button class="kick" onclick="kickPlayer('${esc(s.player_id)}')" title="踢出">✕</button>` : "";
-    return `<div class="seat"><div><div class="name">${esc(s.nickname)}</div>
+    return `<div class="seat"><div><div class="name">${avatarBadge(s.character && s.character.character_id, "sm")}${esc(s.nickname)}</div>
             <div class="badges">${badges}</div></div>${kick}</div>`;
   }).join("");
 
@@ -281,7 +302,7 @@ function renderRoom(st) {
       const selected = mine.character && mine.character.character_id === c.character_id;
       return `<button class="char-btn ${selected ? "selected" : ""} ${taken ? "taken" : ""}"
         ${taken ? "disabled" : ""} onclick="chooseCharacter('${esc(c.character_id)}')">
-        <div class="cname">${esc(c.name)}（${c.age} 岁 · ${esc(c.gender)}）${selected ? " ✓" : ""}</div>
+        <div class="cname">${avatarBadge(c.character_id, "sm")}${esc(c.name)}（${c.age} 岁 · ${esc(c.gender)}）${selected ? " ✓" : ""}</div>
         <div class="cintro">${esc(c.public_intro || "")}</div></button>`;
     }).join("");
   } else {
@@ -341,26 +362,208 @@ function switchTab(name) {
 function renderGame(st) {
   show("view-game");
   setupBgm(st);
+  setTheme(st.script_id);
+  // 昼夜 3D 过渡：仅当阶段从其他切入 night 时播放（刷新/重进不 replay）
+  if (st.phase === "night" && S.lastPhase && S.lastPhase !== "night" && window.playNightIntro) {
+    playNightIntro();
+  }
+  S.lastPhase = st.phase;
+  document.body.classList.toggle("night-mode", st.phase === "night");
   $("phase-text").textContent = st.phase_text;
   const sub = [];
   if (st.phase === "search") sub.push(`剩余行动点 ${st.me.searches_left}`);
   sub.push(`${st.seats.length} 名玩家`);
+  if (st.me.alive === false) sub.push("你已出局，旁观中");
   $("phase-sub").textContent = sub.join(" · ");
   $("btn-advance").classList.toggle("hidden", !st.me.is_host);
+  $("tab-night").classList.toggle("hidden", st.phase !== "night");
   $("tab-vote").classList.toggle("hidden", st.phase !== "vote");
 
   renderMyScript(st);
   renderSearch(st);
   renderClues(st);
   renderChat(st);
+  renderDawn(st);
+  renderShoot(st);
+  if (st.phase === "night") renderNight(st);
   if (st.phase === "vote") renderVote(st);
+}
+
+/* ---------------- 夜晚 ---------------- */
+
+function renderDawn(st) {
+  const el = $("dawn-banner");
+  const n = st.night;
+  if (!n || !n.report || !n.report.length || st.phase === "night") {
+    el.classList.add("hidden");
+    return;
+  }
+  const key = `${n.night_no}:${n.report.length}`;
+  if (S.dawnDismissed === key) { el.classList.add("hidden"); return; }
+  el.classList.remove("hidden");
+  el.innerHTML = `<div class="dawn-lines">` +
+    n.report.map((l) => `<div>${esc(l)}</div>`).join("") +
+    `</div><button class="dawn-close" onclick="dismissDawn('${key}')">知道了</button>`;
+}
+
+function dismissDawn(key) {
+  S.dawnDismissed = key;
+  $("dawn-banner").classList.add("hidden");
+}
+
+function renderShoot(st) {
+  const card = $("shoot-card");
+  const n = st.night || {};
+  if (!n.can_shoot) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  $("shoot-targets").innerHTML = (n.shoot_targets || []).map((t, i) =>
+    `<button class="target-btn" onclick="nightShoot(${i})">${esc(t)}</button>`).join("");
+}
+
+async function nightShoot(i) {
+  const t = ((S.roomState.night || {}).shoot_targets || [])[i];
+  if (!t) return;
+  try {
+    const res = await api("POST", `/api/rooms/${S.code}/night/shoot`, { target: t });
+    toast(res.message, 5000);
+    pollNow();
+  } catch (e) { toast(e.message); }
+}
+
+/* 夜晚目标按钮是昵称字符串，反查座位里的 character_id 以渲染 Q 版头像 */
+function targetCharId(st, nick) {
+  const seat = (st.seats || []).find((s) => s.nickname === nick);
+  return seat && seat.character ? seat.character.character_id : "";
+}
+
+/* 复盘结果只带角色名，反查 character_id（查不到则用哈希默认头像） */
+function charIdByName(name) {
+  const chars = (S.roomState && S.roomState.characters) || [];
+  const c = chars.find((x) => x.name === name);
+  return c ? c.character_id : "";
+}
+
+function renderNight(st) {  const n = st.night || {};
+  $("night-title").textContent = `🌙 第 ${n.night_no || "?"} 夜`;
+
+  // 在场情况（出局灰化）
+  $("night-roster").innerHTML = st.seats.map((s) => {
+    const dead = s.alive === false;
+    return `<div class="roster-item ${dead ? "dead" : ""}">${avatarBadge(s.character && s.character.character_id, "sm")}<span>${esc(s.nickname)}${dead ? " 💀 出局" : ""}</span></div>`;
+  }).join("");
+
+  // 夜晚事件（公开）
+  const lines = (n.events || []).slice();
+  if (n.settled && n.report) lines.push(...n.report);
+  $("night-events").innerHTML = lines.length
+    ? lines.map((e) => `<div class="report-line">${esc(e)}</div>`).join("")
+    : `<div class="dim">今夜风平浪静。</div>`;
+
+  // 私密信息（仅本人可见）：阵营 / 狼队名单 / 药水余量
+  const priv = [];
+  if (n.my_faction) priv.push(`<div class="report-line">你的阵营：【${esc(n.my_faction)}】</div>`);
+  if (n.faction_mates) priv.push(`<div class="report-line">你的同伴：${n.faction_mates.map(esc).join("、")}</div>`);
+  if (n.potions) priv.push(`<div class="report-line">药剂余量：解药 ×${n.potions.antidote} · 毒药 ×${n.potions.poison}</div>`);
+  $("night-private-card").classList.toggle("hidden", !priv.length);
+  $("night-private").innerHTML = priv.join("");
+
+  // 当前行动场景
+  const box = $("night-scene");
+  const scene = n.scene;
+  if (!scene) {
+    box.innerHTML = `<div class="night-wait">夜更深了……<br>${
+      n.settled ? "今晚的行动已全部结束，等待房主推进到天亮。" : "今夜没有需要你行动的时刻，请耐心等待。"
+    }</div>`;
+    return;
+  }
+  if (!n.is_my_turn) {
+    box.innerHTML = `<div class="night-wait">「${esc(scene.name)}」进行中……<br>夜晚进行中，请闭眼等待，不要交头接耳。</div>`;
+    return;
+  }
+  // 轮到我行动
+  if (S.nightSceneId !== scene.id) {
+    S.nightSceneId = scene.id;
+    S.nightChoice = null;
+    S.nightTarget = null;
+  }
+  const targets = n.valid_targets || [];
+  let html = `<div class="night-prompt">${esc(scene.prompt || scene.name)}</div>`;
+  if (scene.action === "kill") {
+    html += `<div class="dim">与同伴协商后，由任意一名同伴提交即可。</div>`;
+  }
+  if (scene.action === "potion") {
+    const choices = [["antidote", "用解药"], ["poison", "用毒药"], ["both", "两个都用"], ["none", "都不用"]];
+    html += `<div class="choice-row">` + choices.map(([v, label]) =>
+      `<button class="choice-btn ${S.nightChoice === v ? "selected" : ""}" onclick="nightPickChoice('${v}')">${label}</button>`).join("") + `</div>`;
+    if (S.nightChoice === "poison" || S.nightChoice === "both") {
+      html += `<div class="label">选择毒药目标</div><div class="grid">` + targets.map((t, i) =>
+        `<button class="target-btn ${S.nightTarget === t ? "selected" : ""}" onclick="nightPickTarget(${i})">${avatarBadge(targetCharId(st, t), "md")}<span>${esc(t)}</span></button>`).join("") + `</div>`;
+    }
+    html += `<button class="btn btn-accent btn-block" onclick="nightSubmit()">确认用药</button>`;
+  } else {
+    html += `<div class="grid">` + targets.map((t, i) =>
+      `<button class="target-btn" onclick="nightActTarget(${i})">${avatarBadge(targetCharId(st, t), "md")}<span>${esc(t)}</span></button>`).join("") + `</div>`;
+  }
+  html += `<button class="btn btn-ghost btn-block" onclick="nightSkip()">放弃行动</button>`;
+  box.innerHTML = html;
+}
+
+function nightPickChoice(v) {
+  S.nightChoice = v;
+  if (v === "antidote" || v === "none") S.nightTarget = null;
+  renderNight(S.roomState);
+}
+
+function nightPickTarget(i) {
+  S.nightTarget = ((S.roomState.night || {}).valid_targets || [])[i] || null;
+  renderNight(S.roomState);
+}
+
+async function nightAct(body) {
+  try {
+    const res = await api("POST", `/api/rooms/${S.code}/night/action`, body);
+    S.nightChoice = null; S.nightTarget = null; S.nightSceneId = null;
+    // 私密反馈（查验结果等）只展示在本机弹层，不写入任何共享状态
+    const fb = $("night-feedback");
+    fb.textContent = res.message;
+    fb.classList.remove("hidden");
+    switchTab("night");
+    pollNow();
+  } catch (e) { toast(e.message); }
+}
+
+async function nightActTarget(i) {
+  const t = ((S.roomState.night || {}).valid_targets || [])[i];
+  if (!t) return;
+  await nightAct({ scene_id: S.roomState.night.scene.id, target: t });
+}
+
+async function nightSubmit() {
+  const scene = (S.roomState.night || {}).scene;
+  if (!scene) return;
+  const body = { scene_id: scene.id, choice: S.nightChoice || "none" };
+  if (S.nightChoice === "poison" || S.nightChoice === "both") {
+    if (!S.nightTarget) { toast("请选择毒药目标"); return; }
+    body.target = S.nightTarget;
+  }
+  await nightAct(body);
+}
+
+async function nightSkip() {
+  const scene = (S.roomState.night || {}).scene;
+  if (!scene) return;
+  try {
+    const res = await api("POST", `/api/rooms/${S.code}/night/skip`, { scene_id: scene.id });
+    toast(res.message);
+    pollNow();
+  } catch (e) { toast(e.message); }
 }
 
 function renderMyScript(st) {
   const c = st.me.character;
   if (!c) return;
   $("my-character").innerHTML =
-    `<h3 class="serif">${esc(c.name)}（${c.age} 岁 · ${esc(c.gender)}）</h3>
+    `<h3 class="serif">${avatarBadge(c.character_id, "lg")} ${esc(c.name)}（${c.age} 岁 · ${esc(c.gender)}）</h3>
      <p class="dim">${esc(c.public_intro)}</p>`;
   const secrets = (c.secrets || []).map((s) => `<li>${esc(s)}</li>`).join("");
   const goals = (c.goals || []).map((g) => `<li>${esc(g)}</li>`).join("");
@@ -436,28 +639,80 @@ async function sendChat() {
 }
 
 function renderVote(st) {
-  $("vote-progress").textContent =
-    `投票进度：${st.votes.submitted}/${st.votes.total}（投票内容保密，复盘公布）`;
+  const fm = !!st.faction_mode;
+  const n = st.night || {};
+  $("vote-progress").textContent = fm
+    ? `放逐投票进度：${st.votes.submitted}/${st.votes.total}（只需选出要放逐的人）`
+    : `投票进度：${st.votes.submitted}/${st.votes.total}（投票内容保密，复盘公布）`;
+  $("vote-suspect-label").textContent = fm ? "你要放逐的人" : "你认为的凶手";
+  $("vote-mm").classList.toggle("hidden", fm);
+  $("btn-vote").textContent = fm ? "提交放逐投票" : "提交投票（保密，复盘公布）";
+  const w = n.my_vote_weight;
+  $("vote-weight").textContent = (fm && w && w !== 1) ? `你的放逐票权重为 ×${w}` : "";
+
+  // 候选人：放逐投票只能选仍在场的玩家；普通投票按角色卡
+  const options = fm
+    ? st.seats.filter((s) => s.alive !== false && !s.is_me && s.character)
+        .map((s) => ({ id: s.character.character_id, label: `${s.character.name}（${s.nickname}）` }))
+    : st.characters.map((c) => ({ id: c.character_id, label: `${c.name}（${c.gender} ${c.age} 岁）` }));
   const sel = $("vote-suspect");
-  const want = JSON.stringify(st.characters.map((c) => c.character_id));
+  const want = JSON.stringify(options.map((o) => o.id));
   if (sel.dataset.filled !== want) {  // 选项没变就不重建，避免打断选择
     sel.dataset.filled = want;
-    sel.innerHTML = st.characters.map((c) =>
-      `<option value="${esc(c.character_id)}">${esc(c.name)}（${esc(c.gender)} ${c.age} 岁）</option>`).join("");
+    sel.innerHTML = options.map((o) =>
+      `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("");
   }
+  // 下拉旁的候选人 Q 版头像预览
+  const vav = $("vote-suspect-avatar");
+  if (vav) {
+    const updAv = () => { vav.innerHTML = avatarBadge(sel.value, "md"); };
+    sel.onchange = updAv;
+    updAv();
+  }
+
+  const dead = st.me.alive === false;
   const done = !!st.me.my_vote;
-  $("btn-vote").classList.toggle("hidden", done);
-  $("vote-done").classList.toggle("hidden", !done);
+  $("btn-vote").classList.toggle("hidden", done || dead);
+  const doneBox = $("vote-done");
+  if (done) {
+    doneBox.textContent = "你已完成投票，等待其他玩家…";
+    doneBox.classList.remove("hidden");
+  } else if (dead) {
+    doneBox.textContent = "你已出局，只能旁观投票。";
+    doneBox.classList.remove("hidden");
+  } else {
+    doneBox.classList.add("hidden");
+  }
+
+  // 放逐结算：房主触发；结果（含平票）公布在投票页
+  if (fm) {
+    const resolved = !!n.exile_resolved;
+    $("btn-exile").classList.toggle("hidden", !(st.me.is_host && !resolved));
+    $("exile-result").innerHTML = (n.report || [])
+      .map((l) => `<div class="report-line">${esc(l)}</div>`).join("");
+  } else {
+    $("btn-exile").classList.add("hidden");
+    $("exile-result").innerHTML = "";
+  }
 }
 
 async function submitVote() {
-  const method = $("vote-method").value.trim();
-  const motive = $("vote-motive").value.trim();
+  const fm = !!(S.roomState && S.roomState.faction_mode);
+  const method = fm ? "" : $("vote-method").value.trim();
+  const motive = fm ? "" : $("vote-motive").value.trim();
   try {
     await api("POST", `/api/rooms/${S.code}/vote`, {
       suspect: $("vote-suspect").value, method, motive,
     });
-    toast("投票完成，复盘阶段统一公布");
+    toast(fm ? "放逐投票已提交" : "投票完成，复盘阶段统一公布");
+    pollNow();
+  } catch (e) { toast(e.message); }
+}
+
+async function doExile() {
+  try {
+    const res = await api("POST", `/api/rooms/${S.code}/exile`);
+    toast(res.message, 5000);
     pollNow();
   } catch (e) { toast(e.message); }
 }
@@ -485,6 +740,8 @@ async function loadReveal() {
 
 function renderReveal(data) {
   show("view-reveal");
+  document.body.classList.remove("night-mode");
+  setTheme(S.roomState && S.roomState.script_id);
   const t = data.truth;
   $("reveal-truth").innerHTML =
     `<div class="truth-block">
@@ -493,14 +750,30 @@ function renderReveal(data) {
       <p><span class="tlabel">作案动机：</span>${esc(t.motive)}</p>
       <p><span class="tlabel">完整复盘：</span><br>${esc(t.full_story).replace(/\n/g, "<br>")}</p>
     </div>`;
+  // 阵营夜晚模式：胜负与全员阵营分布（复盘后才公开）
+  if (data.night) {
+    $("reveal-night-card").classList.remove("hidden");
+    const winners = (data.night.winners || []);
+    let html = `<div class="truth-block">
+      <p><span class="tlabel">获胜阵营：</span>${winners.length ? winners.map(esc).join("、") : "无"}</p>
+      <p>${esc(data.night.win_reason || "")}</p></div>
+      <h4 class="dim-title">全员阵营分布</h4>`;
+    html += data.results.map((r) =>
+      `<div class="roster-item ${r.alive === false ? "dead" : ""}">${avatarBadge(charIdByName(r.character_name), "sm")}<span>${esc(r.nickname)}（${esc(r.character_name)}）— ${esc(r.faction_name || "无阵营")}${r.alive === false ? " 💀" : ""}</span></div>`).join("");
+    $("reveal-night").innerHTML = html;
+  } else {
+    $("reveal-night-card").classList.add("hidden");
+  }
   $("reveal-results").innerHTML = data.results.map((r, i) => {
     const marks = r.hits.map((h) => (h ? "✓" : "✗"));
     const vote = r.vote
       ? `投：${esc(r.vote.suspect_name)} · ${esc(r.vote.method)} · ${esc(r.vote.motive)}`
       : "未投票";
-    return `<div class="result-row">
-      <div class="rhead"><span>第${i + 1}名 ${esc(r.nickname)}（${esc(r.character_name)}）
-        ${r.was_murderer ? '<span class="murderer-tag">〔本局凶手〕</span>' : ""}</span>
+    return `<div class="result-row ${r.alive === false ? "dead" : ""}">
+      <div class="rhead"><span>${avatarBadge(charIdByName(r.character_name), "md")}第${i + 1}名 ${esc(r.nickname)}（${esc(r.character_name)}）
+        ${r.faction_name ? `<span class="faction-tag">${esc(r.faction_name)}</span>` : ""}
+        ${r.was_murderer ? '<span class="murderer-tag">〔本局凶手〕</span>' : ""}
+        ${r.alive === false ? "💀" : ""}</span>
         <span class="rscore">${r.score} 分</span></div>
       <div class="rvote">凶手${marks[0]} 手法${marks[1]} 动机${marks[2]}　${vote}</div>
     </div>`;
@@ -536,6 +809,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-chat").onclick = sendChat;
   $("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
   $("btn-vote").onclick = submitVote;
+  $("btn-exile").onclick = doExile;
   $("btn-advance").onclick = advancePhase;
   $("btn-restart").onclick = restartRoom;
   $("btn-back-lobby").onclick = enterLobby;
@@ -557,3 +831,30 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
   show("view-login");
 });
+
+/* -------- URL hash 直达：#token=..&nick=..&code=..&tab=..&nighttarget=.. -------- */
+/* 用于分享链接/自动化演示：写入会话、自动进房、切 tab、可选自动完成一次夜晚行动 */
+(() => {
+  if (!location.hash || location.hash.length < 2) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  const tk = h.get("token");
+  if (tk) { S.token = tk; try { localStorage.setItem(LS_TOKEN, tk); } catch (e) {} }
+  const nk = h.get("nick");
+  if (nk) { try { localStorage.setItem(LS_NICK, nk); } catch (e) {} }
+  const code = h.get("code"), tab = h.get("tab"), nt = h.get("nighttarget");
+  let tabDone = false, actDone = false;
+  const timer = setInterval(() => {
+    try {
+      if (code && !S.code && S.me) { S.code = code; pollNow(); }
+      if (tab && !tabDone && S.roomState) { switchTab(tab); tabDone = true; }
+      if (nt && !actDone && S.roomState && S.roomState.night) {
+        const n = S.roomState.night;
+        if (n.is_my_turn && n.scene && Array.isArray(n.valid_targets)) {
+          const i = n.valid_targets.indexOf(nt);
+          if (i >= 0) { actDone = true; nightActTarget(i); }
+        }
+      }
+      if (S.code && (tabDone || !tab) && (actDone || !nt)) clearInterval(timer);
+    } catch (e) { /* 忽略轮询中的瞬时错误 */ }
+  }, 400);
+})();

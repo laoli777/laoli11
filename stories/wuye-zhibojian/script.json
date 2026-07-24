@@ -260,6 +260,38 @@
     "discussion_after_search": true,
     "vote_requires_method_and_motive": true
   },
+  "night": {
+    "events": [
+      {
+        "id": "night-delivery",
+        "name": "深夜加班的外卖员",
+        "weight": 1,
+        "description": "凌晨还有外卖员敲门送宵夜，他随口提到的一句话，让众人想起了一条被忽略的线索。",
+        "effect": { "type": "reveal_clue" }
+      },
+      {
+        "id": "server-hum",
+        "name": "服务器机房的嗡鸣",
+        "weight": 2,
+        "description": "隔壁服务器机房整夜嗡嗡作响，直播间的后台数据在黑暗里静静滚动。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "danmaku",
+        "name": "凌晨的弹幕",
+        "weight": 1,
+        "description": "有人翻出了当晚直播间的凌晨弹幕回放，众人围着屏幕又讨论了一轮。",
+        "effect": { "type": "extra_search", "count": 1, "target": "all" }
+      },
+      {
+        "id": "corridor-steps",
+        "name": "楼道脚步声",
+        "weight": 1,
+        "description": "楼道里凌晨响过一阵脚步声，监控里只有一段模糊的背影，谁也认不出。",
+        "effect": { "type": "nothing" }
+      }
+    ]
+  },
   "truth": {
     "murderer": "su-yuqing",
     "method": "案发当天18:00，苏雨晴在茶水间为死者准备每晚直播必喝的胖大海保温杯时，将经父亲电镀厂渠道取得的氰化物粉末投入杯中；利用死者21:00固定喝水润喉的习惯，使其在直播镜头前中毒，21:05倒地身亡",

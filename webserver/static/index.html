@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>jubensha · 剧本杀</title>
+<title>洛克王国：圣石之夜 · 剧本杀</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="theme-luoke-wangguo">
 <div id="app">
 
   <header class="topbar">
@@ -30,6 +30,14 @@
     <div class="card" id="stats-card">
       <h3 class="serif">我的战绩</h3>
       <div id="stats-body" class="stats-grid"></div>
+    </div>
+
+    <div class="card carousel-card" id="char-carousel">
+      <h3 class="serif">圣石之夜 · 角色图鉴</h3>
+      <div class="carousel-scene" id="carousel-scene">
+        <div class="carousel-ring" id="carousel-ring"></div>
+        <div class="carousel-shadow"></div>
+      </div>
     </div>
 
     <div class="card">
@@ -88,11 +96,20 @@
       <button id="btn-advance" class="btn btn-accent hidden">推进阶段 ▶</button>
     </div>
 
+    <div id="dawn-banner" class="dawn-banner hidden"></div>
+
+    <div id="shoot-card" class="card shoot-card hidden">
+      <h3 class="serif">倒下前的反击</h3>
+      <p class="dim">你在离场前可以带走一名仍在场的玩家：</p>
+      <div id="shoot-targets" class="grid"></div>
+    </div>
+
     <nav class="tabs">
       <button class="tab active" data-tab="script">我的剧本</button>
       <button class="tab" data-tab="search">搜证</button>
       <button class="tab" data-tab="clues">线索板</button>
       <button class="tab" data-tab="chat">讨论</button>
+      <button class="tab hidden" data-tab="night" id="tab-night">🌙 夜晚</button>
       <button class="tab hidden" data-tab="vote" id="tab-vote">投票</button>
     </nav>
 
@@ -133,24 +150,57 @@
       </div>
     </div>
 
+    <div id="tab-night" class="tabpane hidden">
+      <div class="card night-card">
+        <div id="night-title" class="phase-text serif"></div>
+        <div id="night-feedback" class="night-feedback hidden"></div>
+        <div id="night-scene"></div>
+      </div>
+      <div class="card hidden" id="night-private-card">
+        <h3 class="serif">我的夜间身份</h3>
+        <p class="warn">⚠ 以下信息仅你可见，请勿外传</p>
+        <div id="night-private"></div>
+      </div>
+      <div class="card">
+        <h3 class="serif">夜晚事件</h3>
+        <div id="night-events"></div>
+      </div>
+      <div class="card">
+        <h3 class="serif">在场情况</h3>
+        <div id="night-roster"></div>
+      </div>
+    </div>
+
     <div id="tab-vote" class="tabpane hidden">
       <div class="card">
         <h3 class="serif">投出你的一票</h3>
         <div id="vote-progress" class="dim"></div>
-        <label class="label">你认为的凶手</label>
-        <select id="vote-suspect"></select>
-        <label class="label">作案手法</label>
-        <textarea id="vote-method" rows="2" placeholder="例如：在安神药酒中下毒…"></textarea>
-        <label class="label">作案动机</label>
-        <textarea id="vote-motive" rows="2" placeholder="例如：为亲人复仇…"></textarea>
+        <div id="vote-weight" class="dim"></div>
+        <label class="label" id="vote-suspect-label">你认为的凶手</label>
+        <div class="row vote-suspect-row">
+          <select id="vote-suspect"></select>
+          <span id="vote-suspect-avatar"></span>
+        </div>
+        <div id="vote-mm">
+          <label class="label">作案手法</label>
+          <textarea id="vote-method" rows="2" placeholder="例如：在安神药酒中下毒…"></textarea>
+          <label class="label">作案动机</label>
+          <textarea id="vote-motive" rows="2" placeholder="例如：为亲人复仇…"></textarea>
+        </div>
         <button id="btn-vote" class="btn btn-accent btn-block">提交投票（保密，复盘公布）</button>
         <div id="vote-done" class="hidden center dim">你已完成投票，等待其他玩家…</div>
+        <div id="exile-result"></div>
+        <button id="btn-exile" class="btn btn-accent btn-block hidden">结算放逐投票（房主）</button>
       </div>
     </div>
   </section>
 
   <!-- 复盘页 -->
   <section id="view-reveal" class="view hidden">
+    <div class="card hidden" id="reveal-night-card">
+      <h3 class="serif">阵营之战</h3>
+      <div id="reveal-night"></div>
+    </div>
     <div class="card">
       <h3 class="serif">真相</h3>
       <div id="reveal-truth"></div>
@@ -176,6 +226,11 @@
   <button id="btn-bgm" class="bgm-btn hidden" title="播放音乐">🔇</button>
   <div id="toast" class="toast hidden"></div>
 </div>
+<script src="starfield.js"></script>
+<script src="avatars.js"></script>
+<script src="tilt.js"></script>
+<script src="carousel.js"></script>
+<script src="fx.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

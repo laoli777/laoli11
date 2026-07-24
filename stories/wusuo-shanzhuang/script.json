@@ -250,6 +250,38 @@
     "discussion_after_search": true,
     "vote_requires_method_and_motive": true
   },
+  "night": {
+    "events": [
+      {
+        "id": "midnight-rain",
+        "name": "夜半雨声",
+        "weight": 2,
+        "description": "半夜又下起雨来，雨点砸在瓦上，把山庄的轮廓泡得模糊不清。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "old-clock",
+        "name": "山庄老钟",
+        "weight": 1,
+        "description": "客厅的老座钟在凌晨敲了三下，惊醒了浅眠的人——钟摆似乎比昨日快了一线。",
+        "effect": { "type": "nothing" }
+      },
+      {
+        "id": "blown-candle",
+        "name": "风熄的蜡烛",
+        "weight": 1,
+        "description": "一阵穿堂风熄了走廊的蜡烛，仆人重新点灯时，注意到白日里无人留意的细节。",
+        "effect": { "type": "reveal_clue" }
+      },
+      {
+        "id": "kitchen-sound",
+        "name": "厨房的夜半动静",
+        "weight": 1,
+        "description": "后厨夜里传出杯盏轻碰的声响，早起查看的人顺手把灶台翻检了一遍。",
+        "effect": { "type": "extra_search", "count": 1, "target": "random" }
+      }
+    ]
+  },
   "truth": {
     "murderer": "gu-mingqian",
     "method": "利用每晚亲自为死者配制安神药酒之便，于19:00在药酒中加入自川乌、草乌提取的乌头碱；死者21:00服用后约半小时毒发，症状酷似心脏病发作；自己则与管家赵忠下棋制造不在场证明",

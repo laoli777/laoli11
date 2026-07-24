@@ -80,12 +80,36 @@ def print_reveal(engine: MurderMysteryEngine) -> None:
         hits = reveal.vote_hits.get(p.name, (False, False, False))
         marks = "".join("✓" if h else "✗" for h in hits)
         score = reveal.scores.get(p.name, 0)
+        alive_mark = "" if p.alive else "（已出局）"
         if p.vote is None:
-            print(f"  {p.name}（{char.name}）：未投票，0 分")
+            print(f"  {p.name}（{char.name}）{alive_mark}：未投票，0 分")
             continue
         suspect = script.find_character(p.vote.suspect)
-        print(f"  {p.name}（{char.name}）：{score} 分  凶手{marks[0]} 手法{marks[1]} 动机{marks[2]}")
-        print(f"      投票：嫌疑人={suspect.name}；手法={p.vote.method}；动机={p.vote.motive}")
+        print(f"  {p.name}（{char.name}）{alive_mark}：{score} 分  凶手{marks[0]} 手法{marks[1]} 动机{marks[2]}")
+        if p.vote.method or p.vote.motive:
+            print(f"      投票：嫌疑人={suspect.name}；手法={p.vote.method}；动机={p.vote.motive}")
+        else:
+            print(f"      投票：放逐 {suspect.name}")
+    if reveal.night_winners:
+        hr("阵营胜负")
+        print(f"  获胜方：{'、'.join(reveal.night_winners)}")
+        if reveal.night_win_reason:
+            print(f"  {reveal.night_win_reason}")
+        hr("阵营分布（此刻起不再保密）")
+        for p in engine.state.players:
+            char = script.find_character(p.character_id)
+            faction = reveal.night_factions.get(char.id)
+            if faction:
+                alive_mark = "存活" if p.alive else "出局"
+                extras = []
+                if char.night_role:
+                    extras.append(f"夜晚身份 {char.night_role}")
+                if char.vote_weight != 1:
+                    extras.append(f"票权 {char.vote_weight}")
+                if char.on_death:
+                    extras.append("淘汰技能「带走」")
+                suffix = f"（{'，'.join(extras)}）" if extras else ""
+                print(f"  {p.name}（{char.name}）—— 【{faction}】{suffix}，{alive_mark}")
     hr("真相")
     murderer = script.find_character(truth.murderer)
     print(f"  凶手：{murderer.name}")
@@ -101,6 +125,91 @@ def print_reveal(engine: MurderMysteryEngine) -> None:
 # ---------------------------------------------------------------------------
 # demo 模式：AI 占位玩家自动跑完一整局
 # ---------------------------------------------------------------------------
+
+def demo_shots(engine: MurderMysteryEngine, rng: random.Random) -> None:
+    """demo：被淘汰的玩家随机发动「带走」技能。"""
+    while engine.pending_shooter():
+        shooter = engine.pending_shooter()
+        targets = [q.name for q in engine.alive_players()]
+        if not targets:
+            break
+        msg = engine.submit_death_shot(shooter, rng.choice(targets))
+        print(f"  {msg}")
+
+
+def demo_night(engine: MurderMysteryEngine, rng: random.Random) -> None:
+    """demo：夜晚各场景用 rng 做合法随机行动，保证整局能跑完。"""
+    for line in engine.night_event_report():
+        print(f"  {line}")
+    while True:
+        info = engine.current_night_scene()
+        if info is None:
+            break
+        scene = info.scene
+        actor = rng.choice(info.actors)
+        if scene.action == "protect":
+            targets = engine.valid_targets(actor, scene.id)
+            if targets and rng.random() < 0.85:
+                msg = engine.submit_night_action(actor, scene.id, target=rng.choice(targets))
+            else:
+                msg = engine.skip_night_scene(scene.id)
+        elif scene.action == "inspect":
+            targets = engine.valid_targets(actor, scene.id)
+            msg = engine.submit_night_action(actor, scene.id, target=rng.choice(targets))
+        elif scene.action == "potion":
+            ns = engine.state.night
+            targets = engine.valid_targets(actor, scene.id)
+            use_antidote = ns.potions_left.get("antidote", 0) > 0 and rng.random() < 0.5
+            use_poison = (ns.potions_left.get("poison", 0) > 0
+                          and bool(targets) and rng.random() < 0.3)
+            if use_antidote and use_poison:
+                choice, target = "both", rng.choice(targets)
+            elif use_antidote:
+                choice, target = "antidote", None
+            elif use_poison:
+                choice, target = "poison", rng.choice(targets)
+            else:
+                choice, target = "none", None
+            msg = engine.submit_night_action(actor, scene.id, target=target, choice=choice)
+        else:  # kill
+            targets = engine.valid_targets(actor, scene.id)
+            if targets:
+                msg = engine.submit_night_action(actor, scene.id, target=rng.choice(targets))
+            else:
+                msg = engine.skip_night_scene(scene.id)
+        print(f"  [{scene.name}] {actor} 已行动（私密 → {actor}：{msg}）")
+    for line in engine.night_report():
+        print(f"  {line}")
+    demo_shots(engine, rng)
+
+
+def demo_vote_faction(engine: MurderMysteryEngine, rng: random.Random) -> None:
+    """demo：阵营模式的放逐投票（狼投好人，好人凭线索投票）。"""
+    script = engine.script
+    truth = script.truth
+    for p in engine.alive_players():
+        char = script.find_character(p.character_id)
+        others = [q for q in engine.alive_players() if q.name != p.name]
+        faction = script.night.factions.get(char.faction) if char.faction else None
+        if faction is not None and faction.win == "massacre":
+            # 暗黑势力知道自己的队友，票投给非本阵营玩家
+            pool = [q for q in others
+                    if script.find_character(q.character_id).faction != char.faction]
+            vote = (rng.choice(pool or others).character_id, "", "")
+        else:
+            key_count = sum(1 for c in engine.clues_of(p.name) if c.is_key_evidence)
+            murderer = engine.player_of_character(truth.murderer)
+            if key_count >= 2 and murderer is not None and murderer.alive:
+                # 找到至少 2 条关键证据的占位玩家，才能串起证据链推出真相
+                vote = (truth.murderer, truth.method, truth.motive)
+            else:
+                vote = (rng.choice(others).character_id, "", "")
+        msg = engine.submit_vote(p.name, *vote)
+        print(f"  [{char.name}] {msg}")
+    hr("放逐投票结算")
+    print(f"  {engine.resolve_exile()}")
+    demo_shots(engine, rng)
+
 
 def run_demo(engine: MurderMysteryEngine, seed: int | None) -> None:
     script = engine.script
@@ -118,11 +227,14 @@ def run_demo(engine: MurderMysteryEngine, seed: int | None) -> None:
         print(f"\n  我是{p.name}，扮演【{char.name}】（{char.age} 岁，{char.gender}）。")
         print(f"  {char.public_intro}")
 
+    game_over_early = False
     while True:
         desc = engine.advance()
         if engine.state.phase == Phase.SEARCH:
             hr(f"▶ 进入：{desc}")
             for p in engine.state.players:
+                if not p.alive:
+                    continue
                 char = script.find_character(p.character_id)
                 while p.searches_left > 0:
                     loc = rng.choice(script.locations)
@@ -131,6 +243,8 @@ def run_demo(engine: MurderMysteryEngine, seed: int | None) -> None:
         elif engine.state.phase == Phase.DISCUSS:
             hr(f"▶ 进入：{desc}")
             for p in engine.state.players:
+                if not p.alive:
+                    continue
                 char = script.find_character(p.character_id)
                 clues = engine.clues_of(p.name)
                 if not clues:
@@ -139,22 +253,33 @@ def run_demo(engine: MurderMysteryEngine, seed: int | None) -> None:
                 clue = rng.choice(clues)
                 loc = script.find_location(clue.location)
                 print(f"  [{char.name}]：我在【{loc.name}】发现了《{clue.name}》——{clue.content}")
+        elif engine.state.phase == Phase.NIGHT:
+            hr(f"▶ 进入：{desc}")
+            demo_night(engine, rng)
         elif engine.state.phase == Phase.VOTE:
             hr(f"▶ 进入：{desc}")
             break
+        elif engine.state.phase == Phase.REVEAL:
+            # 夜晚/放逐已分出阵营胜负，提前进入复盘
+            game_over_early = True
+            break
 
-    for p in engine.state.players:
-        char = script.find_character(p.character_id)
-        key_count = sum(1 for c in engine.clues_of(p.name) if c.is_key_evidence)
-        if key_count >= 2:
-            # 找到至少 2 条关键证据的占位玩家，才能串起证据链推出真相
-            vote = (script.truth.murderer, script.truth.method, script.truth.motive)
+    if not game_over_early:
+        if engine.faction_mode:
+            demo_vote_faction(engine, rng)
         else:
-            vote = naive_vote(script)
-        msg = engine.submit_vote(p.name, *vote)
-        print(f"  [{char.name}] {msg}")
+            for p in engine.state.players:
+                char = script.find_character(p.character_id)
+                key_count = sum(1 for c in engine.clues_of(p.name) if c.is_key_evidence)
+                if key_count >= 2:
+                    # 找到至少 2 条关键证据的占位玩家，才能串起证据链推出真相
+                    vote = (script.truth.murderer, script.truth.method, script.truth.motive)
+                else:
+                    vote = naive_vote(script)
+                msg = engine.submit_vote(p.name, *vote)
+                print(f"  [{char.name}] {msg}")
+        hr(f"▶ 进入：{engine.advance()}")  # VOTE → REVEAL
 
-    hr(f"▶ 进入：{engine.advance()}")  # VOTE → REVEAL
     print_reveal(engine)
 
     engine.advance()  # REVEAL → END
@@ -247,7 +372,8 @@ def _interactive_player_turn(engine: MurderMysteryEngine, player_name: str) -> N
             elif cmd == "players":
                 for q in engine.state.players:
                     qc = script.find_character(q.character_id)
-                    print(f"  {q.name} 扮演【{qc.name}】")
+                    mark = "" if q.alive else "（已出局）"
+                    print(f"  {q.name} 扮演【{qc.name}】{mark}")
             elif cmd == "pass":
                 print(f"{player_name} 结束了本轮搜证。")
                 return
@@ -260,15 +386,94 @@ def _interactive_player_turn(engine: MurderMysteryEngine, player_name: str) -> N
     print(f"{player_name} 本轮行动点已用完。")
 
 
+def _interactive_shots(engine: MurderMysteryEngine) -> None:
+    """被淘汰的玩家依次发动「带走」技能。"""
+    while engine.pending_shooter():
+        shooter = engine.pending_shooter()
+        hr("淘汰技能「带走」")
+        alive = "、".join(q.name for q in engine.alive_players())
+        print(f"请 {shooter} 独自查看终端。仍在场的玩家：{alive}")
+        while True:
+            try:
+                target = _input(f"{shooter}，你要带走谁（输入玩家名）：")
+                print(engine.submit_death_shot(shooter, target))
+                break
+            except GameError as e:
+                print(f"✗ {e}")
+            except EOFError:
+                print()
+                return
+
+
+def _interactive_night(engine: MurderMysteryEngine) -> None:
+    for line in engine.night_event_report():
+        print(f"  {line}")
+    while True:
+        info = engine.current_night_scene()
+        if info is None:
+            break
+        scene = info.scene
+        hr(f"夜晚 · {scene.name}")
+        print(f"请以下玩家中的一人独自查看终端并行动：{'、'.join(info.actors)}")
+        print("（其他人请回避；行动结果只有行动者本人能看到）")
+        while True:
+            try:
+                actor = _input("行动者姓名（直接回车放弃本场景）：")
+            except EOFError:
+                print()
+                return
+            if not actor:
+                print(engine.skip_night_scene(scene.id))
+                break
+            try:
+                targets = engine.valid_targets(actor, scene.id)
+            except GameError as e:
+                print(f"✗ {e}")
+                continue
+            try:
+                if scene.action in ("protect", "inspect", "kill"):
+                    print(f"可选目标：{'、'.join(targets)}")
+                    target = _input(f"{info.prompt}（输入玩家名）：")
+                    msg = engine.submit_night_action(actor, scene.id, target=target)
+                else:  # potion
+                    ns = engine.state.night
+                    print(f"剩余药剂：解药 {ns.potions_left.get('antidote', 0)}，"
+                          f"毒药 {ns.potions_left.get('poison', 0)}")
+                    choice = _input(
+                        "请选择（antidote=解药 / poison=毒药 / both=都用 / none=不用）："
+                    ) or "none"
+                    target = None
+                    if choice in ("poison", "both"):
+                        print(f"可选目标：{'、'.join(targets)}")
+                        target = _input("毒药目标（输入玩家名）：")
+                    msg = engine.submit_night_action(
+                        actor, scene.id, target=target or None, choice=choice)
+                print(f"（以下内容仅 {actor} 本人可见）{msg}")
+                _input("记住后按回车继续……")
+                break
+            except GameError as e:
+                print(f"✗ {e}")
+    for line in engine.night_report():
+        print(f"  {line}")
+    _interactive_shots(engine)
+
+
 def _interactive_vote(engine: MurderMysteryEngine) -> None:
-    for p in engine.state.players:
+    faction = engine.faction_mode
+    voters = engine.alive_players() if faction else engine.state.players
+    for p in voters:
         char = engine.script.find_character(p.character_id)
         hr(f"请 {p.name}（{char.name}）投票（其他玩家请回避）")
         while True:
             try:
-                suspect = _input("  你认为的凶手（姓名）：")
-                method = _input("  作案手法：")
-                motive = _input("  作案动机：")
+                if faction:
+                    suspect = _input("  你要放逐谁（姓名）：")
+                    method = _input("  （可选）你认为的作案手法，回车跳过：")
+                    motive = _input("  （可选）你认为的作案动机，回车跳过：")
+                else:
+                    suspect = _input("  你认为的凶手（姓名）：")
+                    method = _input("  作案手法：")
+                    motive = _input("  作案动机：")
                 print(engine.submit_vote(p.name, suspect, method, motive))
                 break
             except GameError as e:
@@ -276,6 +481,10 @@ def _interactive_vote(engine: MurderMysteryEngine) -> None:
             except EOFError:
                 print()
                 return
+    if faction:
+        hr("放逐投票结算")
+        print(engine.resolve_exile())
+        _interactive_shots(engine)
 
 
 def run_interactive(engine: MurderMysteryEngine) -> None:
@@ -292,15 +501,21 @@ def run_interactive(engine: MurderMysteryEngine) -> None:
             hr(f"▶ 进入：{desc}")
             if engine.state.phase == Phase.SEARCH:
                 for p in engine.state.players:
-                    _interactive_player_turn(engine, p.name)
+                    if p.alive:
+                        _interactive_player_turn(engine, p.name)
             elif engine.state.phase == Phase.DISCUSS:
                 print("请大家自由讨论已发现的线索。")
                 _input("讨论结束后按回车继续……")
+            elif engine.state.phase == Phase.NIGHT:
+                _interactive_night(engine)
             elif engine.state.phase == Phase.VOTE:
                 break
+            elif engine.state.phase == Phase.REVEAL:
+                break  # 夜晚已分出阵营胜负，直接复盘
 
-        _interactive_vote(engine)
-        hr(f"▶ 进入：{engine.advance()}")  # → REVEAL
+        if engine.state.phase == Phase.VOTE:
+            _interactive_vote(engine)
+            hr(f"▶ 进入：{engine.advance()}")  # → REVEAL
         print_reveal(engine)
         engine.advance()  # → END
         hr("游戏结束")
