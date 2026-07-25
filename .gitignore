@@ -17,7 +17,16 @@ web_smoke_test.py
 shot_ui.py
 shot_ui_v3.py
 shot_ui_v4.py
-webserver/static/assets/
+# Generated character batches remain local until they pass the shared art spec.
+webserver/static/assets/avatars/
+!webserver/static/assets/avatars/
+webserver/static/assets/avatars/*
+!webserver/static/assets/avatars/debug/
+webserver/static/assets/avatars/debug/*
+!webserver/static/assets/avatars/debug/default-investigator*.png
+# Track only the five approved cel-shaded scene backgrounds.
+webserver/static/assets/bg/*
+!webserver/static/assets/bg/*-cel.png
 
 # OS files
 .DS_Store

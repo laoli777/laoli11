@@ -1,0 +1,10 @@
+Edit the supplied image only. Preserve the astronomical chamber, fixed 16:9 camera, lighting, rune floor, alchemy table, central kneeling Captain Lu Chen, and every existing person's exact face, body, costume, pose and position. Do not remove, replace, resize, move or duplicate any of the existing eleven people.
+
+Add exactly FOUR additional distinct East Asian adult characters into currently open rear-depth spaces, fully integrated with matching perspective, contact shadows, sapphire-gold lighting and photorealistic Unreal Engine 5 materials. Their faces must remain unobstructed and must not overlap existing faces:
+
+A. Rear-left near the window: Han Zhao, an 18-year-old male outer student in a short teal martial outfit, wooden student tag and small jade pendant, one hand resting on a sheathed sword, looking upward away from camera.
+B. Mid-left behind the kneeling researcher but separate from the silver-haired woman: Ji Fengmian, a stooped 50-year-old male servant in worn gray work clothes, half-crouched with a wet cloth near spilled residue.
+C. Mid-right between the pale-blue woman and purple-robed alchemist, set farther back: Chu Huaijin, a strong Chinese man in his early thirties wearing fitted dark-gray investigator clothing with badge and short knife, arms crossed, staring at the glowing fragment.
+D. Rear-center-right beside but not overlapping the alchemy group: Xie Changliu, 25, clean dark-teal guard armor with twin-star shoulder insignia, right hand on sword hilt, leaning slightly toward Lu Chen with concern.
+
+The completed edited image must show exactly FIFTEEN human characters total, no more and no fewer. Maintain one central kneeling captain and a readable semicircle. No text, logos, watermark, white fill or border. No repeated faces, clones, extra people, missing people, merged bodies, extra limbs, malformed hands, floating feet, direct eye contact, anime, cel shading or chibi styling.

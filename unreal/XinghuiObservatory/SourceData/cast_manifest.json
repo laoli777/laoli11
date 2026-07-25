@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "scene_id": "xinghui-observatory",
+  "master_loop_seconds": 840,
+  "fixed_camera": true,
+  "target_fps": 60,
+  "forbidden_fallbacks": ["still-image-animation", "image-to-video", "2d-cutout", "camera-motion"],
+  "required_morph_targets": [
+    "breath_chest", "eyeBlink_L", "eyeBlink_R", "eyeWrinkle_L", "eyeWrinkle_R",
+    "eyeLookLeft", "eyeLookRight"
+  ],
+  "required_scene_assets": {
+    "observatory_shell": "/Game/Xinghui/Environment/SM_ObservatoryShell",
+    "transparent_star_dome": "/Game/Xinghui/Environment/SM_StarDome",
+    "rune_floor": "/Game/Xinghui/Environment/SM_RuneFloor",
+    "star_chart_shard": "/Game/Xinghui/Props/SM_StarChartShard",
+    "forgotten_powder_spill": "/Game/Xinghui/Props/SM_ForgottenPowderSpill",
+    "stardust_niagara": "/Game/Xinghui/VFX/NS_StardustBrownian",
+    "meteor_niagara": "/Game/Xinghui/VFX/NS_SlowMeteor",
+    "post_process": "/Game/Xinghui/Lighting/PPV_Xinghui"
+  },
+  "characters": [
+    {"id":"lu-chen","name":"卫队长陆沉","pose":"kneeling","blink_seconds":6,"breath_seconds":3,"mesh":"SK_LuChen","animation":"ABP_LuChen_Kneel","prop":"SM_StarChartShard","cloth":["cape"],"position_cm":[0,40,0],"yaw":180},
+    {"id":"su-yue","name":"星象课导师苏月","pose":"standing","blink_seconds":7,"breath_seconds":3,"mesh":"SK_SuYue","animation":"ABP_SuYue_Idle","prop":"SM_ObservationScroll","cloth":["hair","shawl","robe"],"position_cm":[-520,430,0],"yaw":145},
+    {"id":"lin-xingyao","name":"首席学员林星遥","pose":"crouching","blink_seconds":5,"breath_seconds":3,"mesh":"SK_LinXingyao","animation":"ABP_LinXingyao_Crouch","prop":null,"cloth":["wide_sleeves","jade_tag"],"position_cm":[320,55,0],"yaw":220},
+    {"id":"gu-yebai","name":"藏书阁管理员顾夜白","pose":"leaning","blink_seconds":8,"breath_seconds":3,"mesh":"SK_GuYebai","animation":"ABP_GuYebai_Lean","prop":"SM_LeatherTome","cloth":["robe","glasses_chain","keys"],"position_cm":[-650,260,0],"yaw":125},
+    {"id":"shen-qingci","name":"炼金术课代表沈青瓷","pose":"standing","blink_seconds":6,"breath_seconds":3,"mesh":"SK_ShenQingci","animation":"ABP_ShenQingci_Idle","prop":"SM_BlueVial","cloth":["bangs","pouch_tassel"],"position_cm":[540,360,0],"yaw":210},
+    {"id":"qi-feng","name":"巡逻队员齐风","pose":"standing","blink_seconds":7,"breath_seconds":3,"mesh":"SK_QiFeng","animation":"ABP_QiFeng_Guard","prop":"SM_GuardSpear","cloth":["cape_edge"],"position_cm":[-340,590,0],"yaw":170},
+    {"id":"jiang-ci","name":"访客姜瓷","pose":"standing","blink_seconds":6,"breath_seconds":3,"mesh":"SK_JiangCi","animation":"ABP_JiangCi_Idle","prop":null,"cloth":["short_cape","tie"],"position_cm":[650,125,0],"yaw":225},
+    {"id":"ji-fengmian","name":"学院杂役季风眠","pose":"crouching","blink_seconds":8,"breath_seconds":3,"mesh":"SK_JiFengmian","animation":"ABP_JiFengmian_Crouch","prop":"SM_WetRag","cloth":["worn_cuffs"],"position_cm":[-250,115,0],"yaw":205},
+    {"id":"rong-ruo","name":"神秘访客容若","pose":"leaning","blink_seconds":8,"breath_seconds":3,"mesh":"SK_RongRuo","animation":"ABP_RongRuo_Still","prop":null,"cloth":["heavy_cloak"],"position_cm":[720,590,0],"yaw":210},
+    {"id":"han-zhao","name":"外门弟子韩昭","pose":"standing","blink_seconds":7,"breath_seconds":3,"mesh":"SK_HanZhao","animation":"ABP_HanZhao_Window","prop":"SM_DiscipleSword","cloth":["short_robe","wood_tag","jade_pendant"],"position_cm":[-730,500,0],"yaw":145},
+    {"id":"chu-huaijin","name":"受邀探员楚怀瑾","pose":"standing","blink_seconds":5,"breath_seconds":3,"mesh":"SK_ChuHuaijin","animation":"ABP_ChuHuaijin_Idle","prop":"SM_InvestigatorKnife","cloth":["chest_fabric","badge"],"position_cm":[350,190,0],"yaw":205},
+    {"id":"fu-yunshen","name":"学院理事傅云深","pose":"standing","blink_seconds":6,"breath_seconds":3,"mesh":"SK_FuYunshen","animation":"ABP_FuYunshen_Idle","prop":"SM_FoldingFan","cloth":["brocade_sleeves","jade_pendant"],"position_cm":[500,-50,0],"yaw":230},
+    {"id":"shen-yinqiu","name":"院史研究员沈吟秋","pose":"crouching","blink_seconds":8,"breath_seconds":3,"mesh":"SK_ShenYinqiu","animation":"ABP_ShenYinqiu_Crouch","prop":"SM_YellowedScroll","cloth":["robe_tail"],"position_cm":[-120,-115,0],"yaw":190},
+    {"id":"qin-zhifei","name":"炼金术导师秦知非","pose":"standing","blink_seconds":7,"breath_seconds":3,"mesh":"SK_QinZhifei","animation":"ABP_QinZhifei_Idle","prop":"SM_RedVial","cloth":["wide_sleeves"],"position_cm":[620,440,0],"yaw":205},
+    {"id":"xie-changliu","name":"护卫队副队长谢长留","pose":"standing","blink_seconds":5,"breath_seconds":3,"mesh":"SK_XieChangliu","animation":"ABP_XieChangliu_Idle","prop":"SM_GuardSword","cloth":["cape_edge"],"position_cm":[160,150,0],"yaw":205}
+  ]
+}

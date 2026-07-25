@@ -1,5 +1,5 @@
 /* ==========================================================================
-   《洛克王国：圣石之夜》魔法学院之夜 · 三维 Q 版
+   《星穹学院：星辉失窃案》奇幻学院之夜 · 三维 Q 版
    移动优先暗色星空主题：磨砂玻璃卡片、釉面高光按钮、发光头像徽章
    ========================================================================== */
 :root {
@@ -642,19 +642,21 @@ body.night-mode .topbar {
 
 /* ==========================================================================
    剧本专属主题（body.theme-<剧本id>）：场景背景 + 配色变量微调
-   登录/大厅默认 theme-luoke-wangguo；进入房间/游戏页由 app.js 切换
+   登录/大厅默认 theme-xingqiong-xueyuan；进入房间/游戏页由 app.js 切换
    ========================================================================== */
 
-/* ---- 洛克王国：圣石之夜（魔法学院星空 · 紫金，默认） ---- */
-body.theme-luoke-wangguo {
+/* ---- 星穹学院：星辉失窃案（奇幻学院星空 · 紫金，默认） ---- */
+body.theme-xingqiong-xueyuan,
+body.theme-xinghui-xuegong {
   background:
     linear-gradient(180deg, rgba(18, 19, 55, .74), rgba(32, 23, 76, .80)),
-    url("assets/bg/luoke-wangguo.jpg") center / cover no-repeat fixed;
+    url("assets/bg/xingqiong-xueyuan-cinematic-v4.png") center / cover no-repeat fixed;
 }
-body.night-mode.theme-luoke-wangguo {
+body.night-mode.theme-xingqiong-xueyuan,
+body.night-mode.theme-xinghui-xuegong {
   background:
     linear-gradient(180deg, rgba(8, 10, 32, .86), rgba(20, 13, 52, .90)),
-    url("assets/bg/luoke-wangguo.jpg") center / cover no-repeat fixed;
+    url("assets/bg/xingqiong-xueyuan-cinematic-v4.png") center / cover no-repeat fixed;
 }
 
 /* ---- 青云门·断剑（仙侠山门云海月夜 · 青绿） ---- */
@@ -670,12 +672,12 @@ body.theme-qingyunmen-duanjian {
   --btnp1: #35966f; --btnp2: #1f6a4e;
   background:
     linear-gradient(180deg, rgba(10, 34, 34, .70), rgba(14, 44, 46, .80)),
-    url("assets/bg/qingyunmen-duanjian.jpg") center / cover no-repeat fixed;
+    url("assets/bg/qingyunmen-duanjian-cinematic-v4.png") center / cover no-repeat fixed;
 }
 body.night-mode.theme-qingyunmen-duanjian {
   background:
     linear-gradient(180deg, rgba(6, 22, 24, .86), rgba(9, 30, 34, .90)),
-    url("assets/bg/qingyunmen-duanjian.jpg") center / cover no-repeat fixed;
+    url("assets/bg/qingyunmen-duanjian-cinematic-v4.png") center / cover no-repeat fixed;
 }
 
 /* ---- 雾锁山庄（民国山庄雨夜雾灯 · 灰蓝暖黄） ---- */
@@ -691,12 +693,12 @@ body.theme-wusuo-shanzhuang {
   --btnp1: #4a5d80; --btnp2: #303d58;
   background:
     linear-gradient(180deg, rgba(16, 22, 34, .72), rgba(22, 28, 42, .80)),
-    url("assets/bg/wusuo-shanzhuang.jpg") center / cover no-repeat fixed;
+    url("assets/bg/wusuo-shanzhuang-cinematic-v4.png") center / cover no-repeat fixed;
 }
 body.night-mode.theme-wusuo-shanzhuang {
   background:
     linear-gradient(180deg, rgba(9, 13, 22, .86), rgba(13, 18, 30, .90)),
-    url("assets/bg/wusuo-shanzhuang.jpg") center / cover no-repeat fixed;
+    url("assets/bg/wusuo-shanzhuang-cinematic-v4.png") center / cover no-repeat fixed;
 }
 
 /* ---- 午夜直播间（霓虹都市夜 · 霓虹粉蓝） ---- */
@@ -712,12 +714,12 @@ body.theme-wuye-zhibojian {
   --btnp1: #9c3aa0; --btnp2: #5e2370;
   background:
     linear-gradient(180deg, rgba(24, 10, 36, .70), rgba(34, 14, 48, .80)),
-    url("assets/bg/wuye-zhibojian.jpg") center / cover no-repeat fixed;
+    url("assets/bg/wuye-zhibojian-cinematic-v4.png") center / cover no-repeat fixed;
 }
 body.night-mode.theme-wuye-zhibojian {
   background:
     linear-gradient(180deg, rgba(12, 5, 20, .86), rgba(20, 8, 30, .90)),
-    url("assets/bg/wuye-zhibojian.jpg") center / cover no-repeat fixed;
+    url("assets/bg/wuye-zhibojian-cinematic-v4.png") center / cover no-repeat fixed;
 }
 
 /* ---- 新月列车（雪夜豪华列车 · 暖金） ---- */
@@ -733,12 +735,12 @@ body.theme-xinyue-lieche {
   --btnp1: #96703e; --btnp2: #5e4423;
   background:
     linear-gradient(180deg, rgba(26, 18, 12, .68), rgba(38, 26, 16, .78)),
-    url("assets/bg/xinyue-lieche.jpg") center / cover no-repeat fixed;
+    url("assets/bg/xinyue-lieche-cinematic-v4.png") center / cover no-repeat fixed;
 }
 body.night-mode.theme-xinyue-lieche {
   background:
     linear-gradient(180deg, rgba(14, 9, 6, .86), rgba(22, 14, 9, .90)),
-    url("assets/bg/xinyue-lieche.jpg") center / cover no-repeat fixed;
+    url("assets/bg/xinyue-lieche-cinematic-v4.png") center / cover no-repeat fixed;
 }
 
 /* ==========================================================================
@@ -924,3 +926,211 @@ body.night-mode.theme-xinyue-lieche {
 /* 定格展示模式（截图/演示用）：夜幕组合静帧，不播动画不淡出 */
 .nightfx-hold, .nightfx-hold .nightfx-curtain,
 .nightfx-hold .nightfx-moon, .nightfx-hold .nightfx-star { animation: none; }
+
+/* ---- 开发场景直达 ---- */
+body.debug-scene-active { background: #030303; overflow: hidden; }
+body.debug-scene-active #app {
+  max-width: none; width: 100%; height: 100dvh; margin: 0;
+  padding: 10px clamp(48px, 5vw, 96px) 12px;
+  background: #030303;
+}
+body.debug-scene-active .topbar { display: none; }
+body.debug-scene-active #view-debug-scene {
+  display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 8px;
+}
+.debug-modal {
+  position: fixed; inset: 0; z-index: 3000;
+  display: grid; place-items: center; padding: 18px;
+  background: rgba(4, 7, 22, .78); backdrop-filter: blur(8px);
+}
+.debug-modal.hidden { display: none; }
+.debug-panel { width: min(560px, 100%); max-height: 88vh; overflow: auto; }
+.debug-panel-head, .debug-panel-head > div, .debug-hud, .debug-actions, .debug-metrics {
+  display: flex; align-items: center; gap: 10px;
+}
+.debug-panel-head { justify-content: space-between; }
+.debug-panel-head h2 { margin: 0; }
+.debug-badge {
+  display: inline-flex; padding: 3px 7px; border-radius: 6px;
+  color: #191426; background: #e9c86a; font: 800 11px/1 monospace;
+}
+.debug-close { border: 0; background: transparent; color: var(--text); font-size: 30px; cursor: pointer; }
+.debug-script-list { display: grid; gap: 9px; margin: 18px 0; }
+.debug-script-button {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 16px; border: 1px solid rgba(233, 200, 106, .35); border-radius: 12px;
+  color: var(--text); background: rgba(17, 23, 54, .85); cursor: pointer; text-align: left;
+}
+.debug-script-button:hover, .debug-script-button:focus-visible {
+  border-color: #e9c86a; box-shadow: 0 0 0 2px rgba(233, 200, 106, .15);
+}
+.debug-script-button small { color: var(--dim); }
+.debug-hud {
+  position: relative; z-index: 5; flex-wrap: wrap; justify-content: space-between;
+  margin: 0; padding: 8px 14px; border-radius: 14px;
+}
+.debug-hud.card:hover { transform: none; }
+.debug-hud .btn { min-height: 34px; padding: 6px 12px; border-radius: 11px; font-size: 13px; }
+.debug-metrics { font: 13px/1.4 monospace; color: var(--dim); }
+.debug-metrics b { color: #e9c86a; }
+.game-3d-only { display: none; }
+.game-3d-mode .game-3d-only { display: inline; }
+.game-3d-mode .debug-metrics > span:nth-child(1),
+.game-3d-mode .debug-metrics > span:nth-child(2) { display: none; }
+.game-3d-mode .debug-badge { color: #214151; background: #9ff2e9; }
+.game-3d-mode .debug-hud {
+  border-color: rgba(255,255,255,.68);
+  background: linear-gradient(135deg, rgba(76,104,190,.94), rgba(116,82,177,.94));
+  box-shadow: 0 8px 24px rgba(48,44,110,.26);
+}
+.game-3d-mode .debug-scene-viewport {
+  border: 3px solid rgba(255,255,255,.78); border-radius: 24px;
+  box-shadow: 0 18px 50px rgba(67,70,147,.28);
+}
+.game-3d-mode .debug-help {
+  color: #29475b; background: rgba(255,255,255,.9);
+  border: 1px solid rgba(112,198,221,.52); border-radius: 999px;
+}
+.debug-scene-viewport {
+  position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden;
+  border: 1px solid rgba(233, 200, 106, .52); border-radius: 12px;
+  outline: none; isolation: isolate;
+  background:
+    linear-gradient(rgba(3, 6, 18, .34), rgba(3, 6, 18, .52)),
+    var(--scene-bg, url("assets/bg/xingqiong-xueyuan-cinematic-v4.png")) center / cover no-repeat;
+}
+.debug-scene-viewport::before {
+  content: ""; position: absolute; z-index: 0; inset: 0; opacity: .86;
+  background: var(--scene-bg, url("assets/bg/xingqiong-xueyuan-cinematic-v4.png")) center / cover no-repeat;
+  filter: saturate(.98) brightness(.9);
+  transform: none;
+  transform-origin: center;
+  will-change: transform;
+}
+.xinghui-webgl {
+  position: absolute; z-index: 0; inset: 0; display: none;
+  width: 100%; height: 100%; cursor: crosshair;
+  background: #030711;
+}
+.theme-xingqiong-xueyuan.debug-scene-active .xinghui-webgl { display: block; }
+.theme-xingqiong-xueyuan.debug-scene-active .debug-scene-viewport::before { opacity: 0; }
+.theme-xingqiong-xueyuan.debug-scene-active .debug-scene-plane,
+.theme-xinghui-xuegong.debug-scene-active .debug-scene-plane { border-color: transparent; }
+.xinghui-dialog {
+  position: absolute; z-index: 12; left: 50%; bottom: 54px; transform: translateX(-50%);
+  width: min(620px, calc(100% - 32px)); padding: 16px 18px;
+  border: 1px solid rgba(112, 232, 255, .62); border-radius: 14px;
+  color: #edf6ff; background: rgba(3, 9, 22, .92); box-shadow: 0 12px 42px rgba(0,0,0,.55);
+}
+.xinghui-dialog.hidden { display: none; }
+.xinghui-dialog p { margin: 8px 0 14px; color: #c9d7e8; line-height: 1.65; }
+.theme-xingqiong-xueyuan { --scene-bg: url("assets/bg/xingqiong-xueyuan-cinematic-v4.png"); }
+.theme-xinghui-xuegong { --scene-bg: url("assets/bg/xinghui-academy-investigation-map-v1.png"); }
+.theme-qingyunmen-duanjian { --scene-bg: url("assets/bg/qingyunmen-duanjian-investigation-map-v1.png"); }
+.theme-wusuo-shanzhuang { --scene-bg: url("assets/bg/wusuo-shanzhuang-investigation-map-v1.png"); }
+.theme-wuye-zhibojian { --scene-bg: url("assets/bg/wuye-zhibojian-investigation-map-v1.png"); }
+.theme-xinyue-lieche { --scene-bg: url("assets/bg/xinyue-lieche-investigation-map-v1.png"); }
+.debug-scene-fx {
+  position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  transform: none;
+}
+.debug-scene-plane {
+  position: absolute; z-index: 2; inset: 8%; transform: rotate(0deg) scale(.92); transform-origin: center;
+  transition: transform .08s linear; border: 1px dashed rgba(255,255,255,.12); border-radius: 50%;
+}
+.debug-trigger {
+  /* 对应引擎 Trigger Collider：保留空间触发区，但完全不渲染、不接收点击。 */
+  position: absolute; width: 12%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  opacity: 0; visibility: hidden; pointer-events: none;
+}
+.debug-test-player {
+  position: absolute; z-index: 4; display: none; flex-direction: column; align-items: center;
+  filter: drop-shadow(0 7px 5px rgba(0,0,0,.58)); pointer-events: none;
+  --face: 1; --turn-lead: 0deg; --forward-lean: 5deg;
+}
+body.debug-scene-active .debug-test-player { display: flex; }
+body.debug-scene-active .debug-scene-plane { inset: 0; transform: none; border-color: transparent; }
+.debug-npc-trigger {
+  position: absolute; z-index: 5; width: 36px; height: 36px;
+  transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,.92);
+  border-radius: 50%; color: #16204d; background: rgba(255,245,196,.94);
+  box-shadow: 0 0 0 4px rgba(246,201,78,.28), 0 4px 12px rgba(8,13,42,.3);
+  cursor: pointer; animation: npc-dialog-pulse 1.8s ease-in-out infinite;
+}
+.debug-npc-trigger:hover, .debug-npc-trigger:focus-visible { scale: 1.12; outline: none; }
+@keyframes npc-dialog-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(246,201,78,.22), 0 4px 12px rgba(8,13,42,.3); }
+  50% { box-shadow: 0 0 0 8px rgba(246,201,78,.08), 0 5px 16px rgba(8,13,42,.38); }
+}
+.debug-test-player[data-facing="left"] { --face: -1; }
+.debug-player-character {
+  display: none; width: auto; height: clamp(112px, 10.5vw, 172px); object-fit: contain;
+  transform-origin: 50% 92%;
+}
+.debug-test-player[data-action="idle"] [data-action-frame="idle"],
+.debug-test-player[data-action="walk"] [data-action-frame="walk"],
+.debug-test-player[data-action="investigate"] [data-action-frame="investigate"],
+.debug-test-player[data-action="pickup"] [data-action-frame="pickup"] { display: block; }
+.debug-test-player[data-action="idle"] .debug-player-character { animation: debug-idle 1.6s ease-in-out infinite; }
+.debug-test-player[data-action="walk"] .debug-player-character { animation: debug-walk .36s cubic-bezier(.42, 0, .2, 1) infinite; }
+.debug-test-player[data-action="investigate"] .debug-player-character { animation: debug-investigate .7s ease-in-out infinite alternate; }
+.debug-test-player[data-action="pickup"] .debug-player-character { animation: debug-pickup .6s ease both; }
+@keyframes debug-idle {
+  0%, 100% { transform: translateY(0) scaleX(var(--face)) scaleY(1); }
+  50% { transform: translateY(-2px) scaleX(var(--face)) scaleY(1.012); }
+}
+@keyframes debug-walk {
+  0% { transform: translateY(2px) rotate(calc(var(--forward-lean) + var(--turn-lead))) scaleX(var(--face)) scaleY(.94); }
+  24% { transform: translateY(-5px) rotate(calc(var(--forward-lean) + var(--turn-lead))) scaleX(var(--face)) scaleY(1.055); }
+  52% { transform: translateY(1px) rotate(calc(var(--forward-lean) + var(--turn-lead))) scaleX(var(--face)) scaleY(.96); }
+  76% { transform: translateY(-4px) rotate(calc(var(--forward-lean) + var(--turn-lead))) scaleX(var(--face)) scaleY(1.04); }
+  100% { transform: translateY(2px) rotate(calc(var(--forward-lean) + var(--turn-lead))) scaleX(var(--face)) scaleY(.94); }
+}
+@keyframes debug-investigate {
+  from { transform: translateY(0) rotate(calc(-1deg + var(--turn-lead))) scaleX(var(--face)); }
+  to { transform: translateY(3px) rotate(calc(3deg + var(--turn-lead))) scaleX(var(--face)); }
+}
+@keyframes debug-pickup {
+  0% { transform: translateY(0) scaleX(var(--face)) scaleY(1); }
+  48% { transform: translateY(9px) scaleX(var(--face)) scaleY(.91); }
+  100% { transform: translateY(0) scaleX(var(--face)) scaleY(1); }
+}
+.debug-motion-ribbon {
+  position: absolute; z-index: -1; top: 54%; width: 52px; height: 9px; display: none;
+  border-radius: 100% 12% 12% 100%; opacity: .9;
+  background: linear-gradient(90deg, transparent, #b9432f 40%, #ef7751);
+  transform-origin: 100% 50%;
+}
+.debug-test-player[data-facing="right"] .debug-motion-ribbon { right: 58%; }
+.debug-test-player[data-facing="left"] .debug-motion-ribbon {
+  left: 58%; transform-origin: 0 50%; background: linear-gradient(90deg, #ef7751, #b9432f 60%, transparent);
+}
+.debug-test-player[data-action="walk"] .debug-motion-ribbon { display: block; animation: debug-ribbon .22s ease-in-out infinite alternate; }
+@keyframes debug-ribbon { from { rotate: -9deg; scale: .88 1; } to { rotate: 10deg; scale: 1.08 .78; } }
+.debug-test-player small { padding: 2px 6px; border-radius: 6px; color: white; background: rgba(5,7,18,.82); white-space: nowrap; }
+.debug-clue-popup {
+  position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px;
+  background: rgba(3, 4, 14, .52); backdrop-filter: blur(4px);
+}
+.debug-clue-card { width: min(520px, 92%); margin: 0; padding: 24px; text-align: left; }
+.debug-clue-card:hover { transform: none; }
+.debug-clue-card h2 { margin-bottom: 12px; color: var(--gold); font-size: clamp(22px, 3vw, 30px); }
+.debug-clue-card p { min-height: 58px; color: var(--text); font-size: 16px; line-height: 1.8; }
+.debug-help {
+  position: absolute; z-index: 6; left: 50%; bottom: 10px; transform: translateX(-50%);
+  width: max-content; max-width: 90%; padding: 6px 10px; border-radius: 7px;
+  color: rgba(255,255,255,.8); background: rgba(5,7,18,.74); font-size: 12px; text-align: center;
+}
+@media (max-width: 600px) {
+  body.debug-scene-active #app { padding: 6px 12px 8px; }
+  .debug-hud { align-items: flex-start; }
+  .debug-actions { width: 100%; }
+  .debug-actions .btn { flex: 1; }
+  .debug-scene-viewport { min-height: 0; }
+  .debug-player-character { height: clamp(94px, 24vw, 132px); }
+  .debug-script-button { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .debug-player-character { animation: none !important; }
+  .debug-scene-viewport::before, .debug-scene-fx { transform: none; }
+}

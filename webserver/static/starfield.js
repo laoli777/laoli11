@@ -1,7 +1,7 @@
 /* 动态星空 + 剧本主题粒子背景（纯 vanilla JS，零依赖）
  * 基底：多层星星闪烁视差（全主题通用）。
  * 主题粒子变体（随 body theme-<剧本id> 自动切换）：
- *   luoke-wangguo        魔法青/金/紫光点 + 流星
+ *   xingqiong-xueyuan        星辉青/金/暖橙光点 + 流星
  *   qingyunmen-duanjian  飘竹叶 + 云雾
  *   wusuo-shanzhuang     细雨丝 + 雾灯晕
  *   wuye-zhibojian       霓虹粉蓝光点 + 弹幕微粒
@@ -36,7 +36,7 @@
 
   function currentTheme() {
     const m = document.body.className.match(/theme-([\w-]+)/);
-    return m ? m[1] : "luoke-wangguo";
+    return m ? m[1] : "xingqiong-xueyuan";
   }
 
   /* ---------------- 场景构建（按主题） ---------------- */
@@ -111,7 +111,7 @@
         r: rand(2.5, 5), vy: rand(-26, -12), vx: rand(-5, 5),
         glow: rand(10, 20), alpha: rand(0.3, 0.65),
       });
-    } else {  // luoke-wangguo 默认：魔法光点
+    } else {  // xingqiong-xueyuan 默认：星辉光点
       const ORBS = [[126, 232, 250], [126, 232, 250], [255, 215, 110], [179, 136, 255]];
       for (let i = 0; i < 34; i++) parts.push({
         t: "orb", x: Math.random() * W, y: Math.random() * H,
@@ -243,8 +243,8 @@
       }
     }
 
-    // 流星（仅洛克主题）
-    if (builtTheme === "luoke-wangguo") {
+    // 流星（仅星穹主题）
+    if (builtTheme === "xingqiong-xueyuan") {
       for (const m of meteors) {
         const prog = (t - m.born) / m.life;
         if (prog < 0 || prog > 1) continue;
@@ -300,7 +300,7 @@
         case "steam": p.x += p.vx * dt; p.y += p.vy * dt; wrap(p, 30); break;
       }
     }
-    if (builtTheme === "luoke-wangguo") {
+    if (builtTheme === "xingqiong-xueyuan") {
       meteors = meteors.filter((m) => t - m.born < m.life);
       if (t > nextMeteor) {
         const angle = rand(Math.PI * 0.15, Math.PI * 0.35);

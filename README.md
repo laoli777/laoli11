@@ -51,6 +51,8 @@ jubensha/
 │   ├── writing-guide.md        # 剧本创作指南
 │   ├── hermes-integration.md   # 如何把 skill 装进 Hermes Agent
 │   ├── player-system.md        # 玩家系统：账户/战绩/房间大厅
+│   ├── art-direction.md        # 五剧本旧版三渲二美术规范
+│   ├── high-quality-3d-anime-rendering-upgrade.md # 高品质 3D 动漫渲染升级规格
 │   └── web-server.md           # Web 房间服务器：启动/API/隐私设计
 ├── schema/
 │   └── script.schema.json      # JSON Schema (draft 2020-12)
@@ -82,7 +84,7 @@ jubensha/
 │   ├── qingyunmen-duanjian/    # 《青云门·断剑》（4 人本 · 简单）
 │   ├── wuye-zhibojian/         # 《午夜直播间》（5 人本 · 中等）
 │   ├── xinyue-lieche/          # 《新月号列车》（6 人本 · 困难）
-│   └── luoke-wangguo/          # 《洛克王国：圣石之夜》（12–17 人阵营本 · 困难）
+│   └── xinghui-xuegong/        # 《星辉学宫：曜晶失窃案》（15 人推理本 · 困难）
 └── tests/
     ├── test_engine.py          # 引擎与剧本测试（标准库 unittest）
     ├── test_night_mode.py      # 夜晚机制测试（阵营/场景/事件/放逐/胜负）
@@ -101,9 +103,13 @@ jubensha/
 | 《雾锁山庄》 | 5 | 中等 | 约 120 分钟 | 民国风山庄主人深夜"病逝"，一杯安神药酒暗藏杀机。 |
 | 《午夜直播间》 | 5 | 中等 | 约 100 分钟 | 顶流女主播在百万观众面前倒下，现代职场的爱恨与算计。 |
 | 《新月号列车》 | 6 | 困难 | 约 150 分钟 | 豪华列车密室杀人：门自内反锁，凶手如何凭空消失？ |
-| 《洛克王国：圣石之夜》 | 12–17 | 困难 | 约 150 分钟 | 阵营对抗：护卫长死于钟楼密室，圣石失窃，暗黑势力潜伏在众人之中（完整狼人杀式夜晚机制）。 |
+| 《星辉学宫：曜晶失窃案》 | 15 | 困难 | 约 150 分钟 | 曜晶从观星塔密室失窃；众人须沿忘忧散、伪造巡令与藏书阁密道还原真相。 |
 
 每个剧本目录下都有无剧透的 `README.md` 和带剧透警告的主持提示。所有剧本都配置了贴合自身场景的夜晚（阵营本为完整狼人杀流程，推理本为轻量夜间事件）；前四个剧本附带 AI 生成的氛围 BGM（约 22 秒无缝循环），Web 游戏页右上角有 🎵 开关。
+
+五个剧本的 3D 客户端目标已升级为介于三渲二与写实 PBR 之间的高品质动漫渲染：动态主光、体积雾、AO、法线/粗糙度材质、景深与跑图镜头反馈。完整 Unity/Unreal 参数、五场景落地步骤、跑图测试和验收指标见 [高品质 3D 动漫渲染升级规格](docs/high-quality-3d-anime-rendering-upgrade.md)。[旧版三渲二美术规范](docs/art-direction.md) 与 [旧场景制作规格](docs/3d-scene-production-guide.md) 仅保留剧本、空间、资产和交互数据参考；其纯色块与常驻发光轮廓要求不再作为最终渲染标准。当前 Web 版仍是 2D 功能 DEMO，不能代表最终 3D 画质。
+
+开发调试可在剧本选择页连续点击展示卡 5 次，或按 `Ctrl+Shift+D` / 反引号键打开场景直达面板；接入真实 Unity/Unreal 场景的方法见 [3D 场景调试直达入口](docs/debug-scene-entry.md)。
 
 ## 剧本格式简介
 

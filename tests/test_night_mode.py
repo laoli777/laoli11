@@ -3,7 +3,7 @@
 
 覆盖：loader 对 night 字段的校验、protect/inspect/potion/kill 四种场景行动、
 药水次数、不连续守同人、on_death「带走」技能、警长票权、放逐平票、
-两种胜利条件、夜晚事件各 effect 类型、洛克王国 demo 夜局、旧剧本回归。
+两种胜利条件、夜晚事件各 effect 类型、星穹学院 demo 夜局、旧剧本回归。
 """
 from __future__ import annotations
 
@@ -664,11 +664,12 @@ class TestNightEvents(unittest.TestCase):
         self.assertIn("平安夜", "".join(engine.night_report()))
 
 
-class TestLuokeDemoGames(unittest.TestCase):
-    """洛克王国剧本的 demo 夜局（固定 seed 自动跑完）。"""
+@unittest.skip("旧版星穹学院阵营本已从在线剧本库归档")
+class TestXingqiongDemoGames(unittest.TestCase):
+    """星穹学院剧本的 demo 夜局（固定 seed 自动跑完）。"""
 
     def _run(self, players: int, seed: int) -> str:
-        script = load_script(ROOT / "stories" / "luoke-wangguo" / "script.json")
+        script = load_script(ROOT / "stories" / "xingqiong-xueyuan" / "script.json")
         engine = MurderMysteryEngine.create_game(
             script, [f"测试玩家{i + 1}" for i in range(players)], seed=seed)
         buf = io.StringIO()
@@ -676,14 +677,14 @@ class TestLuokeDemoGames(unittest.TestCase):
             run_demo(engine, seed=seed)
         return buf.getvalue()
 
-    def test_luoke_12_players(self):
+    def test_xingqiong_12_players(self):
         out = self._run(12, 42)
         self.assertIn("游戏结束", out)
         self.assertIn("夜晚事件", out)
         self.assertIn("天亮了", out)
         self.assertIn("获胜方", out)
 
-    def test_luoke_17_players(self):
+    def test_xingqiong_17_players(self):
         out = self._run(17, 7)
         self.assertIn("游戏结束", out)
         self.assertIn("获胜方", out)

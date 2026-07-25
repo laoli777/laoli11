@@ -1,0 +1,14 @@
+[Unit]
+Description=剧本杀 Web 服务器
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/jubensha
+ExecStart=/usr/bin/python3.8 -m webserver --host 0.0.0.0 --port 8000 --data-dir /opt/jubensha/data
+Restart=always
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target

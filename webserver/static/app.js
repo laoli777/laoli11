@@ -60,7 +60,7 @@ function esc(s) {
 
 /* 剧本专属主题：进入房间/游戏/复盘页时切换 body theme-<剧本id>，回大厅恢复默认 */
 function setTheme(scriptId) {
-  const sid = scriptId || "luoke-wangguo";
+  const sid = scriptId || "xingqiong-xueyuan";
   const toRemove = [];
   document.body.classList.forEach((c) => { if (c.startsWith("theme-")) toRemove.push(c); });
   toRemove.forEach((c) => document.body.classList.remove(c));
@@ -190,7 +190,7 @@ async function enterLobby() {
   S.nightSceneId = null; S.nightChoice = null; S.nightTarget = null; S.dawnDismissed = "";
   S.lastPhase = null;
   document.body.classList.remove("night-mode");
-  setTheme("luoke-wangguo");   // 大厅/登录用默认洛克主题
+  setTheme("xingqiong-xueyuan");   // 大厅/登录用默认星穹主题
   stopBgm();
   $("btn-bgm").classList.add("hidden");
   $("whoami").textContent = S.me ? S.me.nickname : "";
@@ -360,7 +360,7 @@ function switchTab(name) {
 }
 
 function renderGame(st) {
-  show("view-game");
+  if (!window.Xinghui3D?.isGameMode()) show("view-game");
   setupBgm(st);
   setTheme(st.script_id);
   // 昼夜 3D 过渡：仅当阶段从其他切入 night 时播放（刷新/重进不 replay）
@@ -387,6 +387,7 @@ function renderGame(st) {
   renderShoot(st);
   if (st.phase === "night") renderNight(st);
   if (st.phase === "vote") renderVote(st);
+  window.Xinghui3D?.updateGameState(st);
 }
 
 /* ---------------- 夜晚 ---------------- */
@@ -575,6 +576,7 @@ function renderMyScript(st) {
 
 function renderSearch(st) {
   const canSearch = st.phase === "search" && st.me.searches_left > 0;
+  $("btn-open-game-3d").disabled = !canSearch;
   $("search-status").textContent = st.phase === "search"
     ? `第 ${st.round}/${st.search_rounds} 轮 · 你的剩余行动点：${st.me.searches_left}`
     : "当前不是搜证阶段，请等待房主推进。";
@@ -598,6 +600,40 @@ async function doSearch(locId) {
     pollNow();
   } catch (e) { toast(e.message); }
 }
+
+function openGame3D() {
+  const st = S.roomState;
+  if (!st || st.phase !== "search" || st.me.searches_left <= 0) {
+    toast("当前没有可用的搜证行动点");
+    return;
+  }
+  window.DebugScene?.load(st.script_id);
+  document.body.classList.add("game-3d-mode");
+  $("debug-scene-viewport").dataset.mode = "game";
+  $("debug-current-scene").textContent = `《${st.script?.title || "场景搜证"}》`;
+  $("debug-current-scene").previousElementSibling.textContent = "搜证";
+  $("btn-debug-reset").textContent = st.me?.is_host ? "推进至下一阶段" : "打开线索板";
+  $("btn-debug-reset").onclick = st.me?.is_host
+    ? () => advancePhase()
+    : () => { closeGame3D(); switchTab("clues"); };
+  $("game-3d-round").textContent = st.round || 1;
+  $("game-3d-actions").textContent = st.me?.searches_left ?? 0;
+  $("btn-debug-back").onclick = closeGame3D;
+}
+
+function closeGame3D() {
+  window.Xinghui3D?.closeGame();
+  window.SceneDynamics?.stop();
+  document.body.classList.remove("debug-scene-active", "game-3d-mode");
+  show("view-game");
+  if (S.roomState) setTheme(S.roomState.script_id);
+}
+
+window.doSearch = doSearch;
+window.openGame3D = openGame3D;
+window.closeGame3D = closeGame3D;
+window.switchTab = switchTab;
+window.advancePhase = advancePhase;
 
 function renderClues(st) {
   const found = st.found_clues || [];
@@ -809,6 +845,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("btn-chat").onclick = sendChat;
   $("chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
   $("btn-vote").onclick = submitVote;
+  $("btn-open-game-3d").onclick = openGame3D;
   $("btn-exile").onclick = doExile;
   $("btn-advance").onclick = advancePhase;
   $("btn-restart").onclick = restartRoom;

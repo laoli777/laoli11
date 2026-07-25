@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>洛克王国：圣石之夜 · 剧本杀</title>
-<link rel="stylesheet" href="style.css">
+<title>星辉学宫：曜晶失窃案 · 剧本杀</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=20260725-map-v2">
 </head>
-<body class="theme-luoke-wangguo">
+<body class="theme-xingqiong-xueyuan">
 <div id="app">
 
   <header class="topbar">
@@ -33,11 +34,12 @@
     </div>
 
     <div class="card carousel-card" id="char-carousel">
-      <h3 class="serif">圣石之夜 · 角色图鉴</h3>
+      <h3 class="serif">曜晶失窃案 · 角色图鉴</h3>
       <div class="carousel-scene" id="carousel-scene">
         <div class="carousel-ring" id="carousel-ring"></div>
         <div class="carousel-shadow"></div>
       </div>
+      <button id="btn-enter-xinghui-3d" class="btn btn-primary btn-block">进入 2D 学宫调查地图</button>
     </div>
 
     <div class="card">
@@ -124,6 +126,7 @@
     <div id="tab-search" class="tabpane hidden">
       <div class="card">
         <div id="search-status" class="dim"></div>
+        <button id="btn-open-game-3d" class="btn btn-accent btn-block">进入 2D 场景搜证</button>
         <div id="location-grid" class="grid"></div>
         <div id="search-result" class="search-result hidden"></div>
       </div>
@@ -223,14 +226,77 @@
     </div>
   </section>
 
+  <!-- 开发调试：不创建房间，直接进入场景检查视图 -->
+  <section id="view-debug-scene" class="view hidden">
+    <div class="debug-hud card">
+      <div>
+        <span class="debug-badge">DEV</span>
+        <strong id="debug-current-scene" class="serif">未加载场景</strong>
+      </div>
+      <div class="debug-metrics">
+        <span>FPS <b id="debug-fps">0</b></span>
+        <span>动态 <b id="debug-fx-count">0</b></span>
+        <span>交互物 <b id="debug-object-count">0</b></span>
+        <span>已调查 <b id="debug-investigated-count">0</b></span>
+        <span class="game-3d-only">第 <b id="game-3d-round">1</b> 轮</span>
+        <span class="game-3d-only">行动点 <b id="game-3d-actions">0</b></span>
+      </div>
+      <div class="debug-actions">
+        <button id="btn-debug-reset" class="btn btn-primary">重置所有线索</button>
+        <button id="btn-debug-back" class="btn btn-ghost">返回选本</button>
+      </div>
+    </div>
+    <div id="debug-scene-viewport" class="debug-scene-viewport" tabindex="0" aria-label="场景调试视图">
+      <canvas id="xinghui-webgl" class="xinghui-webgl" aria-label="旧版三维场景画布"></canvas>
+      <canvas id="debug-scene-fx" class="debug-scene-fx" aria-hidden="true"></canvas>
+      <div id="debug-scene-plane" class="debug-scene-plane"></div>
+      <div id="debug-test-player" class="debug-test-player" data-action="idle" aria-label="默认测试角色">
+        <img class="debug-player-character" data-action-frame="idle" src="assets/avatars/debug/default-investigator.png" alt="原创Q版默认测试角色待机动作">
+        <img class="debug-player-character" data-action-frame="walk" src="assets/avatars/debug/default-investigator-walk.png" alt="原创Q版默认测试角色行走动作">
+        <img class="debug-player-character" data-action-frame="investigate" src="assets/avatars/debug/default-investigator-investigate.png" alt="原创Q版默认测试角色调查动作">
+        <img class="debug-player-character" data-action-frame="pickup" src="assets/avatars/debug/default-investigator-pickup.png" alt="原创Q版默认测试角色拾取动作">
+        <span class="debug-motion-ribbon" aria-hidden="true"></span>
+        <small>默认测试角色</small>
+      </div>
+      <div class="debug-help">鼠标左键点击移动 · WASD 微调 · 点击人物交谈 · 点击发光物件搜证</div>
+      <div id="xinghui-dialog" class="xinghui-dialog hidden" role="dialog" aria-modal="false">
+        <strong id="xinghui-dialog-name" class="serif"></strong>
+        <p id="xinghui-dialog-text"></p>
+        <button id="btn-xinghui-dialog-close" class="btn btn-primary">结束交谈</button>
+      </div>
+      <div id="debug-clue-popup" class="debug-clue-popup hidden" role="dialog" aria-modal="true" aria-labelledby="debug-clue-title">
+        <div class="debug-clue-card card">
+          <h2 id="debug-clue-title" class="serif"></h2>
+          <p id="debug-clue-text"></p>
+          <button id="btn-debug-clue-action" class="btn btn-block"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <button id="btn-bgm" class="bgm-btn hidden" title="播放音乐">🔇</button>
   <div id="toast" class="toast hidden"></div>
+
+  <div id="debug-modal" class="debug-modal hidden" role="dialog" aria-modal="true" aria-labelledby="debug-modal-title">
+    <div class="debug-panel card">
+      <div class="debug-panel-head">
+        <div><span class="debug-badge">DEV</span><h2 id="debug-modal-title" class="serif">调查场景直达</h2></div>
+        <button id="btn-debug-close" class="debug-close" aria-label="关闭">×</button>
+      </div>
+      <p class="dim">跳过房间、角色分配与准备流程；调试进度不会写入正式游戏。</p>
+      <div id="debug-script-list" class="debug-script-list"></div>
+      <button id="btn-debug-panel-back" class="btn btn-ghost btn-block">返回选本</button>
+    </div>
+  </div>
 </div>
 <script src="starfield.js"></script>
 <script src="avatars.js"></script>
 <script src="tilt.js"></script>
 <script src="carousel.js"></script>
 <script src="fx.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20260725-map-v2"></script>
+<script src="scene-dynamics.js"></script>
+<script src="debug.js?v=20260725-map-v2"></script>
+<script type="module" src="xinghui-3d.js"></script>
 </body>
 </html>

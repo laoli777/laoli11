@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-"""批量生成五个剧本的 Q 版 3D 角色立绘头像 + 剧本场景背景。
+"""批量生成五个剧本的统一三渲二 Q 版角色立绘与场景背景。
 
-- 断点续传：已存在且处理过的资产自动跳过
-- 5 个并行子进程调用 image_generation 插件脚本
-- 生成后用 PIL 压缩：头像 256px PNG（保留透明），背景 1600px JPG
-用法: python gen_assets.py
+注意：本脚本依赖本机配置的图像生成工具路径。所有提示词必须遵守
+docs/art-direction.md；生成结果仍需人工检查 IP 相似性与构图规范。
 """
-import subprocess, sys, time
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -15,134 +14,151 @@ IMGTOOL = r"C:\Users\李想\AppData\Roaming\kimi-desktop\daimon-share\daimon\run
 AV = ROOT / "webserver/static/assets/avatars"
 BG = ROOT / "webserver/static/assets/bg"
 
-Q = "三维Q版chibi角色立绘，大头小身体二头身比例，皮克斯式3D渲染，釉面光泽材质，大眼睛，柔和影棚光，全身像，干净构图，游戏角色立绘"
+GLOBAL_RENDER = (
+    "原创三渲二美术，Cel-shading，2到3层明确色块明暗，黑色或深色均匀外轮廓，"
+    "轮廓带轻微手绘抖动；纸纹、水彩边缘与手绘笔触材质，国风暖色，中等饱和度，"
+    "大面积留白；禁止写实渐变、写实PBR、照片质感、现有IP角色徽章建筑道具、文字和水印"
+)
+CHAR_STANDARD = (
+    "统一Q版三头身基础角色模型，全身像，正面四分之三视角，统一肩宽手脚比例与碰撞体型，"
+    "只通过发型服装配饰区分身份，干净浅色背景，淡金轮廓光，"
+    + GLOBAL_RENDER
+)
+BG_STANDARD = (
+    "第三人称固定45度俯角的可探索游戏场景，等距感构图，可环绕旋转和缩放的空间布局，"
+    "前景无遮挡，预留8到12个可点击调查物件，交互物件带淡金色发光轮廓，"
+    + GLOBAL_RENDER
+)
 
 STYLE = {
-    "luoke-wangguo": "完全仿照洛克王国游戏的美术风格，色彩鲜艳饱和，梦幻魔法学院氛围，卡通渲染",
-    "qingyunmen-duanjian": "中国仙侠古风，青绿山水色调，飘逸道袍，云雾仙境氛围",
-    "wusuo-shanzhuang": "1930年代民国风，复古色调，雾气山庄暖灯氛围",
-    "wuye-zhibojian": "现代都市潮流风，直播间霓虹粉蓝色调，时尚活力氛围",
-    "xinyue-lieche": "1930年代民国复古风，豪华列车暖金色调，优雅怀旧氛围",
+    "xingqiong-xueyuan": "青金、黛蓝与暖橙，明亮温暖的原创星术学院",
+    "qingyunmen-duanjian": "竹青、月白与淡墨，中国古风山门",
+    "wusuo-shanzhuang": "茶褐、雾灰与旧金，民国山庄雨夜",
+    "wuye-zhibojian": "黛蓝、绛紫与暖粉霓虹，现代直播空间",
+    "xinyue-lieche": "墨绿、酒红与暖金，民国豪华列车",
 }
 
-# (剧本, 角色id, 外观描述)
+# (剧本, 角色 id, 原创换装描述)。所有角色共享 CHAR_STANDARD 基础体型。
 CHARS = [
-    # ---- 洛克王国：圣石之夜（完全仿洛克王国）----
-    ("luoke-wangguo", "sherry", "优雅的女性占卜课老师，32岁，深紫色长发，星空图案长裙，手持发光水晶球，星月金饰"),
-    ("luoke-wangguo", "robert", "48岁男性皇家炼金术士，圆眼镜，灰白短发，棕色马甲配白色炼金长袍，手持发光试管与烧瓶"),
-    ("luoke-wangguo", "griffin", "60岁魔法学院院长老者，雪白长胡子，深蓝色院长法袍配金色鹰徽，尖顶法师帽，手持法杖"),
-    ("luoke-wangguo", "musashi", "35岁男性皇家猎手，墨绿猎装与披风，背负长弓箭袋，短发利落，神情警觉"),
-    ("luoke-wangguo", "andrew", "50岁威严国王，金色王冠，红金配色王袍配白鼬毛领，手持宝石权杖，络腮胡"),
-    ("luoke-wangguo", "demo", "14岁见习魔法师少年，天蓝色学徒袍与尖顶小帽，手持星光小魔杖，腼腆热心"),
-    ("luoke-wangguo", "amy", "14岁温柔见习魔法师少女，粉色学徒裙，头发别着花朵发卡，怀抱一只可爱小猫咪宠物"),
-    ("luoke-wangguo", "vulcan", "15岁火系见习魔法师少年，火红短发，红黄学徒袍，头戴护目镜，手持烟花筒，顽皮笑容"),
-    ("luoke-wangguo", "aqua", "14岁安静内向的见习魔法师少女，水蓝色长发与学徒裙，手持画板与画笔，身边环绕小水滴"),
-    ("luoke-wangguo", "enzo", "38岁优雅阴冷的流浪法师，银白长发，黑紫配色华丽长袍，掌心悬浮暗紫色魔法光球"),
-    ("luoke-wangguo", "phantom", "29岁沉默神秘的灰黑斗篷男子，半张脸隐在兜帽阴影中，周身环绕淡烟雾"),
-    ("luoke-wangguo", "yasha", "33岁冷峻的暗黑骑士团长，深色全身骑士铠甲与黑披风，手持暗黑魔晶长剑"),
-    ("luoke-wangguo", "kap", "27岁王国占星师，星空图案法袍，单片眼镜，手持星图卷轴，身边漂浮星座光点"),
-    ("luoke-wangguo", "medea", "24岁华丽歌者，金色渐变舞台长裙，手持金色麦克风式法杖，周身环绕发光音符"),
-    ("luoke-wangguo", "lily", "26岁英气女游侠，绿色皮甲，高马尾，手持短弓，腰挂箭袋"),
-    ("luoke-wangguo", "shadow-lord", "一缕幽蓝暗影残魂，半透明烟雾形态，发光的双眼，头顶悬浮暗影王冠虚影，神秘威严"),
-    ("luoke-wangguo", "kulun", "41岁圆滑的王国司礼官，紫红色典礼长袍，手持典礼卷轴，笑容可掬，胸前佩戴礼官徽章"),
-    # ---- 青云门·断剑 ----
-    ("qingyunmen-duanjian", "shen-jinghong", "25岁仙侠门派大弟子，青白配色道袍，束发玉冠，背负长剑，正直英气"),
-    ("qingyunmen-duanjian", "liu-ruyan", "22岁天真烂漫的小师妹，粉色襦裙，双丫髻，手持小纸伞，笑容甜美"),
-    ("qingyunmen-duanjian", "mo-huaigu", "50岁铁面执法长老，黑灰道袍，长须，手持戒律戒尺，不怒自威"),
-    ("qingyunmen-duanjian", "jiang-yifan", "30岁游方郎中，粗布衣衫，背负药箱，手持药葫芦，和善"),
-    # ---- 雾锁山庄 ----
-    ("wusuo-shanzhuang", "lin-shuyao", "32岁温婉的义女秘书，淡雅印花旗袍，珍珠耳坠，手持账本，端庄"),
-    ("wusuo-shanzhuang", "shen-yanzhou", "28岁叛逆画家，凌乱的西装马甲与衬衫，手持画笔与调色板，神情不羁"),
-    ("wusuo-shanzhuang", "gu-mingqian", "45岁儒雅家庭医生，深色长衫，手持医药箱，戴金丝眼镜"),
-    ("wusuo-shanzhuang", "su-man", "36岁精明的拍卖行经理，西式修身套裙，手持拍卖槌，干练短发"),
-    ("wusuo-shanzhuang", "zhao-zhong", "60岁忠诚老管家，黑色马褂，花白头发，手持一盏暖黄灯笼"),
-    # ---- 午夜直播间 ----
-    ("wuye-zhibojian", "xu-zihao", "27岁王牌经纪人，潮流修身西装，戴耳麦，手持手机，自信精明"),
-    ("wuye-zhibojian", "chen-mo", "30岁沉默的直播间导播，黑色连帽卫衣，头戴监听耳机，手持对讲机"),
-    ("wuye-zhibojian", "su-yuqing", "26岁温柔的助理主播，奶系休闲毛衣，手持环形补光灯，甜美"),
-    ("wuye-zhibojian", "zhao-tianyu", "29岁土豪粉丝榜一大哥，潮牌卫衣棒球帽，手持手机刷礼物，张扬"),
-    ("wuye-zhibojian", "he-fang", "45岁精明强势的平台女高管，深色职业套装，手持合同文件夹，气场强大"),
-    # ---- 新月号列车 ----
-    ("xinyue-lieche", "zheng-wenyin", "26岁留洋归来的千金小姐，复古洋装配小圆帽，眉眼忧郁，手持皮箱"),
-    ("xinyue-lieche", "gu-weijun", "42岁温文儒雅的随行医生，三件套西装，手持医药箱，戴圆框眼镜"),
-    ("xinyue-lieche", "bai-lu", "34岁端庄的富商太太，酒红色丝绒旗袍，珍珠项链，手执折扇"),
-    ("xinyue-lieche", "shen-mo", "31岁精明能干的贴身秘书，马甲衬衫配怀表链，手持公文包"),
-    ("xinyue-lieche", "lu-wenxuan", "38岁风趣的侦探小说作家，卡其风衣与礼帽，手持烟斗与笔记本"),
-    ("xinyue-lieche", "ma-liu", "45岁老实巴交的列车员，蓝色铁路制服配大盖帽，手持检票钳，憨厚"),
+    ("xingqiong-xueyuan", "cen-xinglan", "32岁女性星象导师，深紫束发，青金星轨长外套，手持黄铜观星镜"),
+    ("xingqiong-xueyuan", "wen-yanqing", "48岁男性星药导师，灰白短发与圆眼镜，暖棕实验围袍，携黄铜药剂箱"),
+    ("xingqiong-xueyuan", "yan-qiong", "60岁男性院长，银白短须，黛蓝院长袍与原创十二弧学院徽章，手持星轨杖"),
+    ("xingqiong-xueyuan", "ling-lan", "35岁男性巡迹师，竹青短披肩和轻便巡查服，携折叠测风仪"),
+    ("xingqiong-xueyuan", "pei-yaoting", "50岁男性理事长，暖白礼服配琥珀肩带，胸前佩戴原创理事会圆章"),
+    ("xingqiong-xueyuan", "liang-xingye", "14岁男性学员，天青短斗篷与学院便装，抱着编号册"),
+    ("xingqiong-xueyuan", "ye-milu", "14岁女性学员，杏粉短外套与园艺手套，携星灵饲料袋"),
+    ("xingqiong-xueyuan", "zhu-zhaolin", "15岁男性学员，朱砂工装式校服与护目镜，携祭典烟火筒"),
+    ("xingqiong-xueyuan", "shen-chengyin", "14岁女性学员，水青披肩与短裙，手持画板和炭笔"),
+    ("xingqiong-xueyuan", "mo-yu", "38岁男性游历学者，银灰长发，墨紫层叠旅装，携黑玻璃书签"),
+    ("xingqiong-xueyuan", "jin-ya", "29岁男性烟火顾问，灰黑连帽工作披肩，腰挂符纸盒"),
+    ("xingqiong-xueyuan", "qi-yehang", "33岁男性巡游团长，黛黑轻甲与长披风，佩戴原创弧轨纹章"),
+    ("xingqiong-xueyuan", "gu-xingheng", "27岁男性星历师，月白长外套与单片观测镜，手持卷轴星图"),
+    ("xingqiong-xueyuan", "lin-yinluo", "24岁女性乐礼师，暖金短礼裙与绛紫披帛，手持音叉杖"),
+    ("xingqiong-xueyuan", "qiao-yu", "26岁女性巡游使，青绿轻装与高束发，携便携路线盘"),
+    ("xingqiong-xueyuan", "wuzhou", "寄存在挂坠中的失控研究者残识，青灰半透明人形与破碎星轨边缘"),
+    ("xingqiong-xueyuan", "wen-zhili", "41岁男性祭典司仪，赭红礼服，手持流程卷轴与圆形司仪章"),
+    ("qingyunmen-duanjian", "shen-jinghong", "25岁男性大弟子，青白短打道袍，束发，背负长剑"),
+    ("qingyunmen-duanjian", "liu-ruyan", "22岁女性小师妹，粉白襦裙与双丫髻，手持纸伞"),
+    ("qingyunmen-duanjian", "mo-huaigu", "50岁男性执法长老，黑灰道袍与长须，手持戒尺"),
+    ("qingyunmen-duanjian", "jiang-yifan", "30岁男性游方郎中，粗布衣与药箱，手持药葫芦"),
+    ("wusuo-shanzhuang", "lin-shuyao", "32岁女性秘书，淡雅印花旗袍，珍珠耳坠，手持账本"),
+    ("wusuo-shanzhuang", "shen-yanzhou", "28岁男性画家，旧西装马甲与卷袖衬衫，携画板"),
+    ("wusuo-shanzhuang", "gu-mingqian", "45岁男性家庭医生，深色长衫与金丝眼镜，携医药箱"),
+    ("wusuo-shanzhuang", "su-man", "36岁女性拍卖经理，民国修身套裙，手持拍卖槌"),
+    ("wusuo-shanzhuang", "zhao-zhong", "60岁男性老管家，黑色马褂与花白短发，提暖黄灯笼"),
+    ("wuye-zhibojian", "xu-zihao", "27岁男性经纪人，暖灰修身西装与耳麦，手持手机"),
+    ("wuye-zhibojian", "chen-mo", "30岁男性导播，黛蓝连帽外套与监听耳机，携对讲机"),
+    ("wuye-zhibojian", "su-yuqing", "26岁女性助理主播，米白针织衫与绛粉半裙，携提词卡"),
+    ("wuye-zhibojian", "zhao-tianyu", "29岁男性观众代表，暖紫休闲外套与棒球帽，手持手机"),
+    ("wuye-zhibojian", "he-fang", "45岁女性平台高管，深黛职业套装，手持合同夹"),
+    ("xinyue-lieche", "zheng-wenyin", "26岁女性归国旅客，酒红复古洋装与小圆帽，携皮箱"),
+    ("xinyue-lieche", "gu-weijun", "42岁男性随行医生，墨绿三件套西装与圆框眼镜，携医药箱"),
+    ("xinyue-lieche", "bai-lu", "34岁女性富商太太，酒红丝绒旗袍与珍珠项链，执折扇"),
+    ("xinyue-lieche", "shen-mo", "31岁男性秘书，暖灰马甲衬衫与怀表链，携公文包"),
+    ("xinyue-lieche", "lu-wenxuan", "38岁男性作家，卡其风衣与礼帽，携笔记本"),
+    ("xinyue-lieche", "ma-liu", "45岁男性列车员，黛蓝铁路制服与大檐帽，持检票钳"),
 ]
 
 BGS = [
-    ("luoke-wangguo", "完全仿照洛克王国游戏场景：夜晚的魔法学院全景，高耸的钟楼尖塔，深蓝色星空，漂浮的青色与金色魔法光点，Q版卡通场景插画，色彩鲜艳梦幻，无人"),
-    ("qingyunmen-duanjian", "中国仙侠山门夜景：云海之上的古朴门派建筑群，竹林与石阶，明月高悬，青绿山水色调，Q版卡通场景插画，无人"),
-    ("wusuo-shanzhuang", "1930年代民国山庄雨夜：雾气缭绕的中西合璧庄园，窗户透出暖黄灯光，雨丝与雾，复古色调，Q版卡通场景插画，无人"),
-    ("wuye-zhibojian", "现代都市夜晚的直播间大楼：霓虹粉蓝色调，巨型屏幕与弹幕光点，赛博都市氛围，Q版卡通场景插画，无人"),
-    ("xinyue-lieche", "雪夜中的复古豪华列车：暖金车窗灯光，蒸汽缭绕，星空下的雪原与远山，民国复古色调，Q版卡通场景插画，无人"),
+    ("xingqiong-xueyuan", "星辉祭典前夜的观星塔庭院，玻璃穹顶、十二弧星轨法阵、学院徽章灯笼、古铜星盘、卷轴、未写完的信与青金悬浮基座"),
+    ("qingyunmen-duanjian", "云海山门中的闭关静室与竹林石阶，香炉、断剑架、药圃竹牌、练功册、灯笼、纸伞和旧信"),
+    ("wusuo-shanzhuang", "暴雨雾夜的民国山庄书房与回廊，药酒杯、遗嘱、棋盘、瓷瓶、旧报纸、账本、雨伞与暖灯"),
+    ("wuye-zhibojian", "夜间直播工作室，导播台、补光灯、保温杯、提词卡、监听耳机、快递盒、合同、手机与弹幕屏"),
+    ("xinyue-lieche", "雪夜行驶中的豪华列车软卧包厢与走廊，门栓、怀表、酒杯、医药箱、皮箱、车票、信件与暖金壁灯"),
 ]
+
 
 def gen(desc, ratio, res, background, out: Path):
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, IMGTOOL, "generate", "--description", desc,
            "--ratio", ratio, "--resolution", res, "--background", background,
            "--output", str(out)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=280)
-    return out.exists() and out.stat().st_size > 10000, (r.stdout or "")[-200:] + (r.stderr or "")[-200:]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=280)
+    tail = (result.stdout or "")[-200:] + (result.stderr or "")[-200:]
+    return out.exists() and out.stat().st_size > 10000, tail
 
-def shrink_avatar(p: Path):
-    from PIL import Image
-    im = Image.open(p).convert("RGBA")
-    im.thumbnail((256, 256), Image.LANCZOS)
-    im.save(p, optimize=True)
 
-def shrink_bg(p: Path):
+def shrink_avatar(path: Path):
     from PIL import Image
-    im = Image.open(p).convert("RGB")
-    if im.width > 1600:
-        im = im.resize((1600, int(im.height * 1600 / im.width)), Image.LANCZOS)
-    jpg = p.with_suffix(".jpg")
-    im.save(jpg, quality=82, optimize=True)
-    if jpg != p:
-        p.unlink()
+    image = Image.open(path).convert("RGBA")
+    image.thumbnail((256, 256), Image.LANCZOS)
+    image.save(path, optimize=True)
+
+
+def shrink_bg(path: Path):
+    from PIL import Image
+    image = Image.open(path).convert("RGB")
+    if image.width > 1600:
+        image = image.resize((1600, int(image.height * 1600 / image.width)), Image.LANCZOS)
+    jpg = path.with_suffix(".jpg")
+    image.save(jpg, quality=82, optimize=True)
+    if jpg != path:
+        path.unlink()
+
 
 def main():
-    tasks = []  # (out_path, desc, ratio, res, bg, kind)
+    tasks = []
     for sid, cid, look in CHARS:
-        out = AV / sid / f"{cid}.png"
-        tasks.append((out, f"{look}，{Q}，{STYLE[sid]}", "1:1", "1K", "transparent", "avatar"))
-    for sid, desc in BGS:
-        out = BG / f"{sid}.png"
-        tasks.append((out, desc, "16:9", "2K", "opaque", "bg"))
+        tasks.append((AV / sid / f"{cid}.png",
+                      f"{look}；{STYLE[sid]}；{CHAR_STANDARD}",
+                      "1:1", "1K", "transparent", "avatar"))
+    for sid, scene in BGS:
+        tasks.append((BG / f"{sid}.png",
+                      f"{scene}；{STYLE[sid]}；{BG_STANDARD}",
+                      "16:9", "2K", "opaque", "bg"))
 
     todo = []
     for out, desc, ratio, res, bg, kind in tasks:
         final = out.with_suffix(".jpg") if kind == "bg" else out
         if final.exists() and final.stat().st_size > 5000:
-            continue  # 已完成
+            continue
         todo.append((out, desc, ratio, res, bg, kind))
     print(f"总任务 {len(tasks)}，待生成 {len(todo)}", flush=True)
-    if not todo:
-        return
 
     failed = []
-    with ThreadPoolExecutor(max_workers=5) as ex:
-        futs = {ex.submit(gen, desc, ratio, res, bg, out): (out, kind)
-                for out, desc, ratio, res, bg, kind in todo}
-        for fut in as_completed(futs):
-            out, kind = futs[fut]
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = {
+            executor.submit(gen, desc, ratio, res, bg, out): (out, kind)
+            for out, desc, ratio, res, bg, kind in todo
+        }
+        for future in as_completed(futures):
+            out, kind = futures[future]
             try:
-                ok, tail = fut.result()
-            except Exception as e:
-                ok, tail = False, str(e)[:200]
+                ok, tail = future.result()
+            except Exception as exc:
+                ok, tail = False, str(exc)[:200]
             name = f"{out.parent.name}/{out.name}"
             if ok:
                 try:
                     (shrink_bg if kind == "bg" else shrink_avatar)(out)
-                    print(f"OK   {name} ({(out.with_suffix('.jpg') if kind=='bg' else out).stat().st_size//1024}KB)", flush=True)
-                except Exception as e:
-                    print(f"OK(压缩失败:{e}) {name}", flush=True)
+                    print(f"OK   {name}", flush=True)
+                except Exception as exc:
+                    print(f"OK(压缩失败:{exc}) {name}", flush=True)
             else:
                 failed.append(name)
                 print(f"FAIL {name} :: {tail.strip()[:150]}", flush=True)
-    print(f"\n本轮完成，失败 {len(failed)}: {failed}", flush=True)
+    print(f"本轮完成，失败 {len(failed)}: {failed}", flush=True)
+
 
 if __name__ == "__main__":
     main()

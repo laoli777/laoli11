@@ -1,0 +1,26 @@
+Create a single complete 16:9 cinematic establishing frame for a fantasy murder-mystery idle video, rendered as high-end photorealistic Unreal Engine 5 real-time graphics with Lumen global illumination, ray-traced reflections, realistic skin, physically based fabric, metal, glass and stone materials, and 8K-quality surface detail.
+
+ENVIRONMENT: the sealed top chamber of Xinghui Academy's astronomical tower at midnight. A huge transparent mechanical astrolabe dome fills the ceiling and every edge of the frame, projecting blue-gold stars and refracted constellations. A deep-purple circular rune formation is carved into the stone floor. A brass alchemy table with a spilled pale potion is on camera-right. Tall shadowed doorways and windows fill the background. Volumetric star beams, floating dust and stardust create a realistic Tyndall effect. No exterior blank area, no white background, no border, no empty extension.
+
+CAMERA AND COMPOSITION: one completely locked camera, eye-level wide master shot, 16:9, symmetrical deep staging, all fifteen distinct East Asian adult characters visible at the same time from head to feet or knees depending on depth. The central kneeling captain is the visual focus. Other characters form a readable semicircle in foreground, middle ground and background. No one overlaps another person's face. No one looks into the camera. Count exactly fifteen human characters, no more and no fewer.
+
+EXACT CAST AND PLACEMENT:
+1 CENTER FOREGROUND — Captain Lu Chen, 25, angular face, scar through one eyebrow, tan skin, battered dark-teal academy guard armor with engraved star crest and dried blood stains, burned black cape with dark-gold constellation lining. Kneeling on one knee, left hand braced on floor, right hand tightly holding a broken glowing star-chart fragment, head lowered under a cap brim, one wary visible eye.
+2 LEFT DOORWAY — astronomy mentor Su Yue, 30, silver-white waist-length hair half pinned with a star hairpin, moon-white embroidered robe and translucent lavender star shawl, holding a parchment observation record, side profile looking up at the dome.
+3 RIGHT OF CENTER, AT RUNE EDGE — chief student Lin Xingyao, 20, youthful handsome face, moon-white academy robe dusted with purple rune powder and gold-thread belt, crouched with fingertips touching the floor, watching Lu Chen's fragment.
+4 FAR LEFT WALL SHADOW — archivist Gu Yebai, 40, thin face and short beard, round gold spectacles, worn dark-green long gown, holding a thick leather tome, copper keys at belt, gaze avoiding the center.
+5 RIGHT ALCHEMY TABLE — alchemy representative Shen Qingci, 18, chestnut bob with straight bangs, fitted pale-purple outfit and full medicine pouches, delicately holding a test tube of pale-blue liquid, looking at spilled potion.
+6 REAR ENTRANCE LEFT — patrol guard Qi Feng, 24, dark complexion and square face, dark-silver light armor, holding a long spear vertically, disciplined upright stance.
+7 RIGHT SHADOW — visitor Jiang Ci, 26, pale-blue long dress and short white cape with an original academy badge, hands folded at abdomen, sharp observant eyes.
+8 LEFT OF RUNE FOREGROUND — elderly servant Ji Fengmian, 50, stooped in worn gray work clothes, half-crouched with a wet cloth wiping spilled residue.
+9 FARTHEST RIGHT CORNER — mysterious Rong Ruo, age unclear, pale lower face beneath a heavy black hooded cloak with subtle silver edging, arms concealed, statue-still.
+10 FAR LEFT WINDOW — outer student Han Zhao, 18, short teal martial outfit, wooden student tag and small jade pendant, right hand resting on sword hilt, left hand on window frame, looking upward.
+11 MID-RIGHT OUTSIDE RUNE — investigator Chu Huaijin, early 30s, strong face, fitted dark-gray outfit, investigator badge and short knife, arms crossed and leaning slightly forward, staring at the fragment.
+12 RIGHT RUNE EDGE — academy director Fu Yunshen, 45, prosperous build, black brocade robe and gold belt with jade, folded fan touching his chin, surveying everyone.
+13 FRONT LEFT RUNE EDGE — history researcher Shen Yinqiu, 28, scholarly face, ivory scholar robe pooled naturally on floor, crouching with yellowed scroll and pointing to a floor rune.
+14 BEHIND ALCHEMY TABLE — alchemy mentor Qin Zhifei, 35, cold expression, deep-purple wide-sleeved robe edged in silver, holding a dark-red test tube and looking over Shen Qingci's shoulder.
+15 BESIDE LU CHEN, MID-CENTER — deputy captain Xie Changliu, 25, clean dark-teal armor with twin-star shoulder insignia, right hand on sword hilt, leaning toward Lu Chen with concern.
+
+LIGHTING AND MOOD: solemn investigative tension, sapphire night ambience, restrained gold rim light, cyan glow from the shard, purple rune emission, readable faces in deep shadows, cinematic contrast without crushing detail.
+
+STRICT NEGATIVE CONSTRAINTS: no text, no captions, no logos, no watermark, no UI; no anime, no cel shading, no chibi; no white or solid-color background; no cropped image edges; no repeated faces, twins, clones, extra people, missing people, extra limbs, merged bodies, fused hands, floating feet or malformed weapons; no direct eye contact; no action pose, walking, talking, camera motion or motion blur.
